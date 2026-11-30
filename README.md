@@ -67,7 +67,11 @@ Press **F1** in game for the full key list.
 - Procedural island: hills, snow-capped mountains, a lake, farmland, forests, a city with lit windows at night, a town, road, wind turbines, a radio mast and a lighthouse.
 - Weather: clear, scattered, overcast, rain, thunderstorm (with lightning and thunder), fog and snow, plus wind direction and speed. Time of day: dawn, midday, sunset or night.
 
-**Scenarios (menu → Scenario)**: 22 scenarios at 20 different airfields. Every scenario has its own runway except the classic Hillcrest/Lakeside trio, and landings are both northbound (36) and southbound (18).
+**Scenarios (menu → Scenario)**: 22 scenarios at 20 different airfields.
+- **🎲 Random landing:** every roll generates a brand-new airfield at a random spot, plus a random challenge:
+  - **Site:** a lowland field, a mountain basin, a runway between tall snowy peaks (with a peak past the far end), a winding canyon with random turns, a pier runway into the sea, an offshore island runway, an approach over a newly carved lake, or the carrier.
+  - **Challenge:** a plane that fits the runway, plus random weather, time of day, wind and gusts, and in about a third of rolls a failure (engine, jammed flaps, gear, windshear or a blocked runway).
+  - Click the Random card again, or press **Shift+Enter** / "🎲 New random scenario" after landing, to re-roll (the page reloads to build the new airfield). Enter retries the same roll. Every scenario has its own runway except the classic Hillcrest/Lakeside trio, and landings are both northbound (36) and southbound (18).
 - **Ridgeback Mountain (RBK):** a 1.6 km strip at about 800 m elevation, reached through a mountain valley. No ILS, just PAPI lights.
 - **Over water:** runways built on reclaimed piers with rock revetments, with nothing but sea if you land short, long or off the side:
   - **Harbor Point (HBP):** the runway sticks 900 m out into the sea, with an approach-light jetty, a storm and a 30 kt crosswind.

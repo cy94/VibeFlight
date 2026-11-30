@@ -230,17 +230,20 @@ function apRect(ap){return ap.kind==='intl'?{x0:ap.x-350,x1:ap.x+750,zh:ap.len/2
 const ISL={x:1500,z:-7500};
 const CITY={x:6600,z:-15600,r:2500,elev:30};
 const TOWN={x:-3600,z:1900,r:900};
-const LAKE={x:-1800,z:-8000};
+const LAKE={x:-1800,z:-8000};let RLAKE=null,RNDSC=null,RPEAKS=null;
 function rawH(x,z){
  let h=55+45*fbm(x/4000+3.1,z/4000-1.7,4)+18*fbm(x/900,z/900,3);
  const mask=Math.min(1,smooth(-4500,-9500,x)+smooth(8800,13500,x)+smooth(5500,10500,z));
  if(mask>0){const rg=ridged(x/5200,z/5200,5);h+=mask*(150+1500*rg*(.55+.45*fbm(x/9000+5,z/9000,2)));}
  const dl=Math.hypot(x-LAKE.x,(z-LAKE.z)*1.3)+350*fbm(x/900,z/900,2);
  h-=150*(1-smooth(900,2700,dl));
+ if(RPEAKS)for(const k of RPEAKS){const dd=((x-k.x)**2+(z-k.z)**2)/(k.r*k.r);if(dd<9)h+=k.h*Math.exp(-dd)*(.78+.45*fbm(x/600+k.r,z/600,3));}
+ if(RLAKE){const dr=Math.hypot(x-RLAKE.x,(z-RLAKE.z)*1.15)+220*fbm(x/700+3,z/700-2,2);if(dr<RLAKE.r*1.3)h-=RLAKE.d*(1-smooth(RLAKE.r*.72,RLAKE.r*1.18,dr));}
  const dc=Math.hypot(x-ISL.x,z-ISL.z)+2600*fbm(x/6000+9,z/6000,3);
  h=lerp(h,-90,smooth(15500,22000,dc));
  return h;
 }
+const CARRIER_STUB={stub:1};
 function placeExtraAirports(){
  let best=null;for(let x=9600;x<=15500;x+=250)for(let z=-13500;z<=1500;z+=250){let mn=1e9,mx=-1e9,sum=0;
   for(let i=-2;i<=2;i++)for(let j=-1;j<=1;j++){const h=rawH(x+j*120,z+i*400);mn=Math.min(mn,h);mx=Math.max(mx,h);sum+=h;}
@@ -288,6 +291,41 @@ function placeExtraAirports(){
  {let b=null;for(const side of [1,-1])for(let z=-17000;z<=3000;z+=250){let xc=-1e9*side;for(let i=-3;i<=3;i++){const zz=z+i*400;for(let x=ISL.x+side*6000;Math.abs(x-ISL.x)<24000;x+=side*100)if(rawH(x,zz)<-2){xc=side>0?Math.max(xc,x):Math.min(xc,x);break;}}
    const x=xc+side*1100;if(Math.abs(x-ISL.x)>23000||!sepOK(x,z,5000)||!seaOK(x,z,2600,320))continue;const sc=Math.abs(z+7500);if(!b||sc<b.sc)b={x,z,sc,side};}
   if(b)AIRPORTS.push({id:'BWI',name:'Breakwater Island',short:'Breakwater',code:'BWI',x:b.x,z:b.z,elev:5,len:2400,wid:45,kind:'regional',land:-1,ils:true,als:true,seawall:true,corr:null});}
+ {const RS=(()=>{const u=new URLSearchParams(location.search).get('rndseed');if(u)return {seed:+u};try{return JSON.parse(localStorage.getItem('vf_rnd')||'null');}catch(e){return null;}})();
+  if(RS&&RS.seed){let a=RS.seed>>>0;const R=()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};
+   const pick=v=>v[Math.floor(R()*v.length)],rng=(lo,hi)=>lo+R()*(hi-lo),wpick=v=>{let t=R()*v.reduce((s,e)=>s+e[1],0);for(const e of v){t-=e[1];if(t<=0)return e[0];}return v[0][0];};
+   const N1=['Raven','Cedar','Iron','Silver','Granite','Misty','Falcon','Thunder','Echo','Willow','Black','Hollow','Storm','Pike','Bear','Cliff','Frost','Copper','Heron','Shadow','Red','Lost','Wind','Spruce','Eagle','Wolf','Ghost','Amber','Kestrel','Slate'];
+   const N2={flat:['Field','Plains','Meadows','Downs'],bowl:['Basin','Hollow','Bowl','Valley'],peaks:['Peaks','Summit','Spire','Crag','Horn'],canyon:['Gorge','Canyon','Pass','Gap','Ravine'],pier:['Point','Harbor','Pier','Head'],offshore:['Island','Reef','Key','Rock'],lake:['Lake','Lakeside','Shore','Waters']};
+   const LBL={flat:'lowland field',bowl:'mountain basin',peaks:'between tall peaks',canyon:'winding canyon approach',pier:'pier runway into the sea',offshore:'offshore island runway',lake:'approach over a lake',carrier:'carrier trap'};
+   const spot=(lo,hi,len,rg,sp,sep)=>{for(let k=0;k<900;k++){const x=ISL.x+rng(-15500,15500),z=ISL.z+rng(-15500,15500);if(!sepOK(x,z,sep||4000))continue;let mn=1e9,mx=-1e9,sum=0;
+     for(let i=-3;i<=3;i++)for(let j=-1;j<=1;j++){const h=rawH(x+j*120,z+i*len/6);mn=Math.min(mn,h);mx=Math.max(mx,h);sum+=h;}const avg=sum/21;if(avg<lo||avg>hi||mx-mn>sp)continue;
+     if(rg!==null){let ring=0;for(let q=0;q<12;q++){const an=q/12*TAU;ring+=rawH(x+Math.cos(an)*1400,z+Math.sin(an)*1400);}if(ring/12<avg+rg)continue;}return {x,z,avg,sc:mx-mn};}return null;};
+   const spotR=(lo,hi,len,steps,sep)=>{for(const [rg,sp] of steps){const b=spot(lo,hi,len,rg,sp,sep);if(b)return b;}return null;};
+   const FORCE=new URLSearchParams(location.search).get('rndtype');
+   let ap=null,type=null;const n0=AIRPORTS.length;
+   for(let tr=0;tr<16&&!ap;tr++){type=FORCE||wpick([['flat',.8],['bowl',1.1],['peaks',1.6],['canyon',2],['pier',1.4],['offshore',1],['lake',1.6],...(tr===0?[['carrier',.35]]:[])]);
+    const cx=ISL.x+rng(-13500,13500),cz=ISL.z+rng(-13500,13500),W=[cx-5500,cx+5500,cz-5500,cz+5500];let name;do{name=pick(N1)+' '+pick(N2[type]||['']);}while(AIRPORTS.some(q=>q.name===name));
+    let code;do{code=name.replace(/[^A-Z]/g,'').slice(0,1)+String.fromCharCode(65+Math.floor(R()*26))+String.fromCharCode(65+Math.floor(R()*26));}while(AIRPORTS.some(q=>q.code===code));
+    const land=R()<.5?1:-1;
+    if(type==='carrier'){ap=CARRIER_STUB;break;}
+    if(type==='flat'){const len=Math.round(rng(1500,3000)/50)*50;plainAirport(code,name,name,spot(4,320,len,null,30),len,len>2400?45:len>1900?40:30,land);}
+    else if(type==='bowl'){const len=Math.round(rng(1150,1650)/50)*50;plainAirport(code,name,name,spotR(350,1100,len,[[60,140],[20,260]]),len,26,land,Object.assign({},MTN,{ils:R()<.5}));}
+    else if(type==='peaks'){const len=Math.round(rng(1150,1500)/50)*50;const b=spotR(550,1750,len,[[170,240],[110,380],[50,520]],2500);if(b){const pk=[];for(let i=0;i<9;i++){const side=i%2?1:-1,along=-land*rng(-2500,5200),lat=side*rng(1700,2900);pk.push({x:b.x+lat,z:b.z+along,h:rng(700,1350),r:rng(650,1000)});}
+      pk.push({x:b.x+rng(-400,400),z:b.z-land*(len/2+rng(3200,4200)),h:rng(600,950),r:rng(700,950)});RPEAKS=pk.filter(k=>AIRPORTS.every(q=>Math.hypot(q.x-k.x,q.z-k.z)>k.r*2.6+600));
+      plainAirport(code,name,name,b,len,26,land,Object.assign({},MTN,{ils:R()<.35}));}}
+    else if(type==='canyon'){const len=Math.round(rng(1150,1500)/50)*50,legs=[[rng(1800,2600),0]],nl=R()<.5?1:2;let sg=R()<.5?1:-1;for(let i=0;i<nl;i++){legs.push([rng(2200,5500),sg*rng(35,95)]);sg=-sg;}
+     canyonAirport(code,name,name,spotR(380,1500,len,[[80,200],[30,330],[-20,450]],3000),len,24,legs);}
+    else if(type==='pier'){const north=R()<.5,x=cx,len=Math.round(rng(1600,2400)/50)*50,out=rng(500,1300);let zc=null;
+     if(north){for(let z=ISL.z-7000;z>=ISL.z-26000;z-=100)if(rawH(x,z)<1){zc=z;break;}}else{for(let z=ISL.z+7000;z<=ISL.z+25000;z+=100)if(rawH(x,z)<1){zc=z;break;}}
+     if(zc!==null){const L=north?-1:1,thr=zc+L*out,z=thr-L*len/2;if(rawH(x,thr)<-6&&rawH(x,thr+L*700)<-6&&sepOK(x,z,3500)&&Math.abs(z-ISL.z)<24000)AIRPORTS.push({id:code,name,short:name,code,x,z,elev:4,len,wid:len>2000?40:30,kind:'regional',land:L,ils:true,als:true,seawall:true,corr:{slope:.03,lat:[250,700],len:5000,ends:[-L]}});}}
+    else if(type==='offshore'){const side=R()<.5?1:-1,z=cz,len=Math.round(rng(1800,2800)/50)*50;let xc=-1e9*side;for(let i=-3;i<=3;i++){const zz=z+i*len/6;for(let xx=ISL.x+side*6000;Math.abs(xx-ISL.x)<24000;xx+=side*100)if(rawH(xx,zz)<-2){xc=side>0?Math.max(xc,xx):Math.min(xc,xx);break;}}
+     const x=xc+side*rng(800,1500);if(Math.abs(x-ISL.x)<23000&&sepOK(x,z,3500)&&seaOK(x,z,len,320))AIRPORTS.push({id:code,name,short:name,code,x,z,elev:5,len,wid:45,kind:'regional',land,ils:true,als:true,seawall:true,corr:null});}
+    else if(type==='lake'){const len=Math.round(rng(1600,2600)/50)*50,b=spot(4,170,len,null,30);if(b){const r=rng(900,1500),lx=b.x+rng(-250,250),lz=b.z+land*(len/2+380+1.2*r);
+      if(AIRPORTS.every(q=>Math.hypot(q.x-lx,q.z-lz)>r+3200)&&Math.hypot(lx-CITY.x,lz-CITY.z)>CITY.r+r+800&&Math.hypot(lx-TOWN.x,lz-TOWN.z)>TOWN.r+r+600&&Math.hypot(lx-LAKE.x,lz-LAKE.z)>r+3500){
+       let mx=0;for(let i=0;i<16;i++){const an=i/16*TAU;mx=Math.max(mx,rawH(lx+Math.cos(an)*r*.8,lz+Math.sin(an)*r*.8));}RLAKE={x:lx,z:lz,r,d:Math.max(mx,rawH(lx,lz))+45};
+       plainAirport(code,name,name,b,len,len>2200?40:32,land);}}}
+    if(AIRPORTS.length>n0)ap=AIRPORTS[AIRPORTS.length-1];}
+   if(ap){ap.rnd=type==='carrier'?null:type;RNDSC={seed:RS.seed,type,label:LBL[type],R,pick,rng,wpick,ap:ap===CARRIER_STUB?null:ap};}}}
  CARRIER={id:'CVN',name:'CVN Resolute',short:'Resolute',code:'CVN',x:-22000,z:-7500,elev:20,len:330,wid:30,kind:'carrier',land:1,ils:true,gs:3.5,tdzOff:76,corr:null};AIRPORTS.push(CARRIER);
 }
 placeExtraAirports();
@@ -594,10 +632,10 @@ function evalUpdate(){if(!started||!plane)return;if(S.ev&&S.ev.cont&&!S.onGround
    add(T.off<5,`Centerline at touchdown ${T.off.toFixed(1)} m (<5 m)`,Math.min(20,Math.round((T.off-5)*2)+5));add(T.fpm<400,`Touchdown ${T.fpm} ft/min (<400)`,T.fpm<600?10:25);add(Math.abs(T.dv)<10,`Touchdown speed ${T.dv>=0?'+':''}${T.dv.toFixed(0)} kt vs Vref+5 (±10)`,8);add(T.rw,'Touched down on the runway',30);}
   add(!!onRunway(S.pos.x,S.pos.z),'Stopped on the runway',20);add(S.dmg.hull<.01,`Airframe ${Math.round((1-S.dmg.hull)*100)}% intact`,Math.round(S.dmg.hull*100));}
  sc=Math.max(0,Math.round(sc));const g=sc>=95?'S':sc>=85?'A':sc>=70?'B':sc>=55?'C':sc>=40?'D':'F';const col={S:'#ffd23a',A:'#3fd47a',B:'#4cc2ff',C:'#e6edf3',D:'#ffb020',F:'#ff4d4d'}[g];
- const best=bestScores(),k=settings.start+'|'+settings.diff,prev=best[settings.start];let nb=false;if(!prev||sc>prev.s){best[settings.start]={s:sc,g};nb=true;try{localStorage.setItem('vf_best',JSON.stringify(best));}catch(e){}}
+ const best=bestScores(),k=settings.start+'|'+settings.diff,prev=best[settings.start];let nb=false;if(settings.start!=='random'&&(!prev||sc>prev.s)){best[settings.start]={s:sc,g};nb=true;try{localStorage.setItem('vf_best',JSON.stringify(best));}catch(e){}}
  const el=document.getElementById('result');el.innerHTML=`<div style="text-align:center;color:#8b98a8;font-size:12px;text-transform:uppercase;letter-spacing:.1em">${SC.name} · ${settings.diff}</div><div class="grade" style="color:${col}">${g}</div><div style="text-align:center;font-size:20px;font-weight:700;margin-bottom:10px">${sc} / 100${nb?' · <span style="color:#ffd23a">new best!</span>':prev?` · best ${prev.g} ${prev.s}`:''}</div>`+
-  items.map(([ok,l])=>`<div class="row2"><span>${l}</span><span class="${ok?'ok':'bad'}">${ok?'✓':'✗'}</span></div>`).join('')+(S.crashed||S.ditched?'':`<div style="text-align:center;margin-top:12px"><button class="btn" id="contBtn" style="border-color:var(--acc)">▶ Keep flying (U)</button></div>`)+`<div style="text-align:center;color:#8b98a8;font-size:12px;margin-top:8px">${S.crashed||S.ditched?'':'U or throttle up = keep flying · '}Enter = fly again · Esc = menu</div>`;el.style.display='block';
- const cb=document.getElementById('contBtn');if(cb)cb.onclick=()=>{contFlight();cb.blur();};}
+  items.map(([ok,l])=>`<div class="row2"><span>${l}</span><span class="${ok?'ok':'bad'}">${ok?'✓':'✗'}</span></div>`).join('')+(S.crashed||S.ditched?'':`<div style="text-align:center;margin-top:12px"><button class="btn" id="contBtn" style="border-color:var(--acc)">▶ Keep flying (U)</button></div>`)+`<div style="text-align:center;margin-top:8px"><button class="btn" id="rndBtn">🎲 New random scenario (Shift+Enter)</button></div><div style="text-align:center;color:#8b98a8;font-size:12px;margin-top:8px">${S.crashed||S.ditched?'':'U or throttle up = keep flying · '}Enter = fly again · Esc = menu</div>`;el.style.display='block';
+ document.getElementById('rndBtn').onclick=()=>newRandom(true);const cb=document.getElementById('contBtn');if(cb)cb.onclick=()=>{contFlight();cb.blur();};}
 function contFlight(){const el=document.getElementById('result');if(!el||el.style.display!=='block'||S.crashed||S.ditched)return;el.style.display='none';msgs.length=0;
  S.ev.cont=1;msg('Keep flying: taxi, take off again or do another circuit. The next landing gets a new grade.',6,'#7fd6ff');}
 function drawATC(W,Hh){if(!ATC.log.length||hideAll)return;const now=performance.now(),items=ATC.log.filter(l=>now-l.t<45000);if(!items.length)return;
@@ -977,9 +1015,23 @@ const SCEN={
  gear:{name:'Pinecrest (rwy 18) — gear failure at night, gusty crosswind',dest:'PNC',fb:'B',start:'approach',fail:'gear',set:{plane:'a20n',weather:'overcast',time:'night',windDir:250,windSpd:18},gust:12},
  shear:{name:'🌪 Stormhaven — microburst windshear on final',dest:'STH',fb:'B',start:'approach',fail:'shear',set:{plane:'b738',weather:'storm',time:'noon',windDir:20,windSpd:18},gust:12},
 };
+SCEN.random={name:'🎲 Random landing — a new airfield and challenge every roll',dest:'B',start:'approach'};
+if(RNDSC){const {R,pick,rng,wpick}=RNDSC,ap=RNDSC.ap||CARRIER,type=RNDSC.type;const MIN={lj45:1050,f16:1000,f18:1000,a10:1000,a20n:1600,b738:1700,b77w:2300,b744:2400,a388:2500};
+ const mtn=['bowl','peaks','canyon'].includes(type);const pool=type==='carrier'?['f18']:Object.keys(MIN).filter(k=>MIN[k]<=ap.len&&(!mtn||['lj45','a10','f16','f18','b738','a20n'].includes(k)));
+ const plane=wpick(pool.map(k=>[k,['f16','f18','a10'].includes(k)?.25:1]));const ils=ap.ils!==false;
+ const weather=wpick([['clear',.8],['scattered',1.2],['overcast',1.2],['rain',1.4],['storm',1.1],['fog',ils?1:.3],['snow',1],...(ils?[['worst',.3]]:[])]);
+ const time=pick(['dawn','noon','noon','sunset','night']),windSpd=Math.round(Math.pow(R(),.75)*35),windDir=Math.floor(R()*36)*10,gust=Math.round(R()*18);
+ const fail=type==='carrier'||R()>.38?null:pick(['engine','flapless','gear','shear','blocked'].filter(f=>!(f==='engine'&&plane==='f16')));
+ const PN=(PLANES.find(q=>q.id===plane)||{}).name||plane,FL={engine:'engine failure',flapless:'flaps jammed',gear:'gear failure',shear:'windshear',blocked:'runway blocked'};
+ const xw=Math.round(Math.abs(windSpd*Math.sin((windDir-rwyInfo(ap).hdg)*D2R)));
+ SCEN.random={name:`🎲 ${ap.name} (${ap.code}) — ${RNDSC.label}`,sub:`${PN} · ${WEATHER[weather].name} · ${TIMES[time].name} · wind ${String(windDir).padStart(3,'0')}°/${windSpd} kt (${xw} kt crosswind)${gust>8?' · gusts':''}${fail?' · '+FL[fail]:''}${ils?'':' · no ILS'}`,
+  dest:ap.id,start:ap.path?'via':'approach',dist:Math.round(rng(5500,9000)),set:{plane,weather,time,windDir,windSpd},gust,fail};}
+function newRandom(autofly){try{localStorage.setItem('vf_rnd',JSON.stringify({seed:(Math.random()*4294967295)>>>0}));settings.start='random';localStorage.setItem('vibeflight',JSON.stringify(settings));if(autofly)localStorage.setItem('vf_autofly','1');}catch(e){}
+ const m=document.getElementById('menu');if(m){m.style.display='flex';m.innerHTML='<div class="panel" style="margin:auto;font-size:18px">🎲 Generating a new airfield…</div>';}setTimeout(()=>location.reload(),30);}
 function scen(){return SCEN[settings.start]||SCEN.takeoff;}
 const settings={plane:'f16',weather:'scattered',time:'noon',windDir:20,windSpd:6,start:'takeoff',invert:false,shadows:true,gfx:'auto',atcVoice:true,diff:'hard'};
 try{Object.assign(settings,JSON.parse(localStorage.getItem('vibeflight')||'{}'));}catch(e){}
+if(settings.start==='random'&&SCEN.random.set)Object.assign(settings,SCEN.random.set);
 const env={wind:new V3(),turb:.2,fogBase:2e-5,night:0,precip:null,lightning:false,base:1000,fogCol:new THREE.Color(),cover:0};
 const sunDir=new V3();
 function applyEnv(){
@@ -1403,7 +1455,7 @@ addEventListener('keydown',e=>{
   case 'KeyK':mapMode=(mapMode+1)%3;msg('Map: '+['auto','island','airport'][mapMode],1.2);break;
   case 'KeyI':if(camMode===1){instInCockpit=!instInCockpit;msg('2D instrument overlay '+(instInCockpit?'ON':'OFF'),1.2);}else{showInst=!showInst;msg('Instruments '+(showInst?'ON':'OFF'),1.2);}break;
   case 'F1':showHelp=!showHelp;document.getElementById('help').style.display=showHelp?'block':'none';break;
-  case 'Enter':resetFlight();msgs.length=0;resetFlight();paused=false;break;
+  case 'Enter':if(e.shiftKey){newRandom(true);break;}resetFlight();msgs.length=0;resetFlight();paused=false;break;
   case 'Escape':openMenu(true);break;
  }
 });
@@ -1957,9 +2009,9 @@ document.getElementById('diffSel').onchange=e=>{settings.diff=e.target.value;};
 document.getElementById('gfxSel').onchange=e=>{settings.gfx=e.target.value;if(settings.gfx!=='auto')qLevel=+settings.gfx;FPS.ceil=4;};
 wd.oninput=()=>{settings.windDir=+wd.value;syncInputs();};wsp.oninput=()=>{settings.windSpd=+wsp.value;syncInputs();};
 function bestScores(){try{return JSON.parse(localStorage.getItem('vf_best')||'{}');}catch(e){return {};}}
-function scenList(){const el=document.getElementById('scenList');const B=bestScores();const groups=[['Classic',['takeoff','approach','air']],['Airports',['ridge','ice','carrier']],['Over water',['harbor','gull','sandspit','breakwater']],['Mountain & canyon',['hidden','eagle','saddle','hiddenNight','ridgeWave','ridgeSnow','ridgeEfato','ridgeBlocked']],['Emergencies',['engine','flapless','gear','shear']]];
- el.innerHTML=groups.map(([g,ks])=>`<div class="grp">${g}</div>`+ks.filter(k=>SCEN[k]).map(k=>`<div class="sc${settings.start===k?' sel':''}" data-k="${k}"><span>${SCEN[k].name}</span><span class="best">${B[k]?B[k].g+' · '+B[k].s:''}</span></div>`).join('')).join('');
- el.querySelectorAll('.sc').forEach(d=>d.onclick=()=>{settings.start=d.dataset.k;const st=SCEN[settings.start].set;if(st)Object.assign(settings,st);cards();seg('weatherBtns',WEATHER,'weather');seg('timeBtns',TIMES,'time');syncInputs();scenList();});}document.getElementById('invertChk').onchange=e=>settings.invert=e.target.checked;document.getElementById('shadowChk').onchange=e=>settings.shadows=e.target.checked;
+function scenList(){const el=document.getElementById('scenList');const B=bestScores();const groups=[['Random',['random']],['Classic',['takeoff','approach','air']],['Airports',['ridge','ice','carrier']],['Over water',['harbor','gull','sandspit','breakwater']],['Mountain & canyon',['hidden','eagle','saddle','hiddenNight','ridgeWave','ridgeSnow','ridgeEfato','ridgeBlocked']],['Emergencies',['engine','flapless','gear','shear']]];
+ el.innerHTML=groups.map(([g,ks])=>`<div class="grp">${g}</div>`+ks.filter(k=>SCEN[k]).map(k=>`<div class="sc${settings.start===k?' sel':''}" data-k="${k}"><span>${SCEN[k].name}${k==='random'&&SCEN[k].sub?`<br><small style="color:#8b98a8">${SCEN[k].sub} · click again for a new roll</small>`:''}</span><span class="best">${B[k]?B[k].g+' · '+B[k].s:''}</span></div>`).join('')).join('');
+ el.querySelectorAll('.sc').forEach(d=>d.onclick=()=>{if(d.dataset.k==='random'&&(settings.start==='random'||!SCEN.random.set)){newRandom(false);return;}settings.start=d.dataset.k;const st=SCEN[settings.start].set;if(st)Object.assign(settings,st);cards();seg('weatherBtns',WEATHER,'weather');seg('timeBtns',TIMES,'time');syncInputs();scenList();});}document.getElementById('invertChk').onchange=e=>settings.invert=e.target.checked;document.getElementById('shadowChk').onchange=e=>settings.shadows=e.target.checked;
 function openMenu(inFlight){document.getElementById('result').style.display='none';setTimeout(scenList,0);const sw=document.getElementById('swWarn');if(/swiftshader|llvmpipe|softpipe|software/i.test(GPU)){sw.style.display='block';sw.innerHTML='⚠ Your browser is drawing 3D <b>without GPU acceleration</b> (software renderer: '+GPU.replace(/[<>]/g,'').slice(0,60)+'). It will be slow. Turn on <b>hardware acceleration</b> in the browser settings (Chrome: Settings → System; check chrome://gpu) and reload.';}paused=true;keys.clear();cards();seg('weatherBtns',WEATHER,'weather');seg('timeBtns',TIMES,'time');syncInputs();
  document.getElementById('resumeBtn').style.display=inFlight&&started&&!S.crashed?'':'none';document.getElementById('menu').style.display='flex';}
 function closeMenu(){document.getElementById('menu').style.display='none';try{localStorage.setItem('vibeflight',JSON.stringify(settings));}catch(e){}applyEnv();applyQuality();Snd.init();paused=false;}
@@ -2005,9 +2057,11 @@ setTimeout(()=>{
   if(qs.get('demo')==='taxi'){const B=DEST;S.pos.set(B.x,B.elev+P.gearH,B.z-1250);S.vel.set(0,0,-8);S.q.copy(quatFrom(0,0,0));S.onGround=true;S.airborne=true;S.airT=0;S.gearDown=true;S.gearPos=1;S.thr=0;S.n1=.05;
    S.atc.start=1;S.atc.land=1;S.time=124;say(`Lakeside Tower: ${ATC.cs}, wind 020 at 6, runway 36, cleared to land.`);atcUpdate(.01);msgs.length=0;camMode=+(qs.get('cam')||0);}}
  if(qs.has('selftest'))setTimeout(selfTest,50);
+ if(qs.has('rndseed'))console.log('RNDTEST '+JSON.stringify({name:SCEN.random.name,sub:SCEN.random.sub,start:SCEN.random.start,dest:SCEN.random.dest,ap:DEST&&{x:Math.round(DEST.x),z:Math.round(DEST.z),elev:DEST.elev,len:DEST.len,land:DEST.land},lake:RLAKE&&{x:Math.round(RLAKE.x),z:Math.round(RLAKE.z),r:Math.round(RLAKE.r)}}));
+ try{if(localStorage.getItem('vf_autofly')){localStorage.removeItem('vf_autofly');setTimeout(()=>document.getElementById('flyBtn').click(),50);}}catch(e){}
  if(qs.has('altest'))setTimeout(()=>{const h=1/120,[key,id]=qs.get('altest').split(':');for(let r=0;r<+(qs.get('n')||4);r++){settings.plane=id;settings.start=key;const st=SCEN[key].set;Object.assign(settings,{weather:st.weather,windDir:st.windDir,windSpd:st.windSpd});applyEnv();resetFlight();apEngage();S.abSet=4;S.abArmed=true;let t=0,maxX=0,tdT=0,ev=[];
   for(;t<300;t+=h){physicsStep(h);if(S.onGround&&S.airborne){if(!tdT)tdT=t;const x=S.pos.x-DEST.x;if(Math.abs(x)>maxX){maxX=Math.abs(x);}if(((t-tdT)*4|0)!==(((t-h-tdT)*4)|0)&&t-tdT<40)ev.push(`${(t-tdT).toFixed(1)}:${x.toFixed(1)}/${(Math.hypot(S.vel.x,S.vel.z)/KT).toFixed(0)}`);}if(S.crashed||(S.onGround&&S.airborne&&Math.hypot(S.vel.x,S.vel.z)<1))break;}
-  console.log(`ALTEST ${key} run${r}: touch=${S.touch?S.touch.fpm:'-'} off=${S.touch?S.touch.off.toFixed(1):'-'} maxX=${maxX.toFixed(1)} hull=${S.dmg.hull.toFixed(2)} stopOnRwy=${!!onRunway(S.pos.x,S.pos.z)} | ${ev.filter((_,i)=>i%4==0).join(' ')}`);}},50);
+  console.log(`ALTEST ${key} run${r}: touch=${S.touch?S.touch.fpm:'-'} off=${S.touch?S.touch.off.toFixed(1):'-'} maxX=${maxX.toFixed(1)} hull=${S.dmg.hull.toFixed(2)} stopOnRwy=${!!onRunway(S.pos.x,S.pos.z)} tdPast=${S.touch?Math.round((S.touch.z+DEST.z-rwyInfo(DEST).thrZ)*rwyInfo(DEST).L*-1):'-'} remain=${Math.round((S.pos.z-rwyInfo(DEST).farZ)*rwyInfo(DEST).L)} ditched=${S.ditched} | ${ev.filter((_,i)=>i%4==0).join(' ')}`);}},50);
  if(qs.has('conttest'))setTimeout(()=>{const r=document.getElementById('result');S.vel.set(0,0,0);S.ev=S.ev||{};S.ev.doneT=performance.now()-5000;evalUpdate();const before=r.style.display+(document.getElementById('contBtn')?'+btn':'');contFlight();console.log('CONTTEST before='+before+' after='+r.style.display+' cont='+(S.ev&&S.ev.cont));S.pos.y+=120;S.onGround=false;evalUpdate();console.log('CONTTEST rearmed='+(S.ev&&!S.ev.shown&&!S.ev.cont));},5000);
  if(qs.has('evaltest'))setTimeout(()=>{const R=rwyInfo(DEST);S.pos.set(DEST.x+1,DEST.elev+P.gearH,R.thrZ-R.L*900);S.vel.set(0,0,0);S.onGround=true;S.airborne=true;S.landed=true;S.touch={fpm:280,rw:DEST};S.ev={gate:{dv:3,fpm:720,lat:4,cfg:true,vT:70},td:{past:420,off:2.1,fpm:280,dv:2,rw:true}};},1500);
  if(qs.has('trace')){const t0=performance.now();let lastT=0;const iv=setInterval(()=>{const e=new THREE.Euler().setFromQuaternion(S.q,'YXZ');const tt=(performance.now()-t0)/1000;
