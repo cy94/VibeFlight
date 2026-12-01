@@ -219,10 +219,21 @@ for(const P of PLANES){
 }
 
 // ============================================================ world layout
+const WORLD=(()=>{try{const u=new URLSearchParams(location.search);let st={};try{st=JSON.parse(localStorage.getItem('vibeflight')||'{}');}catch(e){}
+ const rs=u.get('rndseed')?{seed:+u.get('rndseed')}:JSON.parse(localStorage.getItem('vf_rnd')||'null');if(!rs||!rs.seed||(u.get('start')||st.start)!=='random')return null;
+ let a=(rs.seed^0x9E3779B9)>>>0;const R=()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;},rng=(l,h)=>l+R()*(h-l);
+ let style=u.get('rndworld');if(!style){let t=R()*7.5;for(const [k,w] of [['himalaya',3],['alpine',2],['fjord',1.5],['islands',1]]){t-=w;if(t<=0){style=k;break;}}style=style||'alpine';}
+ const P={himalaya:{label:'Himalaya',base:rng(1500,2200),bv:500,bd:70,mk:.62,mv:.8,amp:rng(10000,12500),sc:rng(5200,7000),pw:1.5,sea:0,r0:21000,r1:24800,snow:rng(4100,4700),rock:2500,tree:3500},
+  alpine:{label:'Alps',base:rng(250,600),bv:300,bd:45,mk:.55,mv:.9,amp:rng(5200,6500),sc:rng(4600,5600),pw:1.4,sea:0,r0:19000,r1:24000,snow:rng(2100,2500),rock:1400,tree:1900},
+  fjord:{label:'Fjords',base:140,bv:150,bd:30,mk:.5,mv:1,amp:rng(2900,3700),sc:rng(4200,5200),pw:1.25,sea:rng(420,600),seaS:5200,seaT0:.0,seaT1:.28,r0:17000,r1:23000,snow:rng(1300,1600),rock:850,tree:1000},
+  islands:{label:'Islands',base:45,bv:130,bd:25,mk:.15,mv:.9,amp:rng(500,1000),sc:3600,pw:1.2,sea:280,seaS:3600,seaT0:-.12,seaT1:.22,r0:15000,r1:21500,snow:1300,rock:650,tree:950}}[style];
+ return Object.assign({style,seed:rs.seed,ox:rng(-2e5,2e5),oz:rng(-2e5,2e5)},P);}catch(e){return null;}})();
+let CLOFF=0;const sigAt=y=>Math.exp(-Math.max(0,y)/17000);
 const AIRPORTS=[
  {id:'A',name:'Hillcrest Field',short:'Hillcrest',code:'HLC',x:0,z:0,elev:45,len:3000,wid:45,kind:'intl',land:1,ils:true,als:true},
  {id:'B',name:'Lakeside International',short:'Lakeside',code:'LKS',x:2500,z:-15000,elev:22,len:3000,wid:45,kind:'intl',land:1,ils:true,als:true},
 ];
+if(WORLD)for(const a of AIRPORTS){a.x=1e7;a.z=1e7+a.x;a.off=true;}
 let DEST=AIRPORTS[1],CARRIER=null;
 // runway geometry for the landing direction (land=+1: northbound "36", land=-1: southbound "18")
 function rwyInfo(ap){const L=ap.land||1,off=ap.tdzOff||(ap.len>2400?300:200);return {L,thrZ:ap.z+L*ap.len/2,tdzZ:ap.z+L*(ap.len/2-off),farZ:ap.z-L*ap.len/2,hdg:L>0?0:180,num:L>0?'36':'18',gs:ap.gs||3};}
@@ -231,7 +242,14 @@ const ISL={x:1500,z:-7500};
 const CITY={x:6600,z:-15600,r:2500,elev:30};
 const TOWN={x:-3600,z:1900,r:900};
 const LAKE={x:-1800,z:-8000};let RLAKE=null,RNDSC=null,RPEAKS=null;
-function rawH(x,z){
+function rawHW(x,z){const W=WORLD,X=x+W.ox,Z=z+W.oz;
+ let h=W.base+W.bv*fbm(X/4000+3.1,Z/4000-1.7,4)+W.bd*fbm(X/900,Z/900,3);
+ const m=clamp(W.mk+W.mv*fbm(X/9000+7,Z/9000-3,3),0,1);if(m>0){const rg=ridged(X/W.sc,Z/W.sc,5);h+=m*W.amp*Math.pow(rg,W.pw)*(.55+.45*fbm(X/9000+5,Z/9000,2));}
+ if(W.sea)h-=W.sea*smooth(W.seaT0,W.seaT1,fbm(X/W.seaS+11,Z/W.seaS-4,3))*(W.base+W.sea>0?1:1);
+ if(RPEAKS)for(const k of RPEAKS){const dd=((x-k.x)**2+(z-k.z)**2)/(k.r*k.r);if(dd<9)h+=k.h*Math.exp(-dd)*(.78+.45*fbm(x/600+k.r,z/600,3));}
+ if(RLAKE){const dr=Math.hypot(x-RLAKE.x,(z-RLAKE.z)*1.15)+220*fbm(x/700+3,z/700-2,2);if(dr<RLAKE.r*1.3)h-=RLAKE.d*(1-smooth(RLAKE.r*.72,RLAKE.r*1.18,dr));}
+ const dc=Math.hypot(x-ISL.x,z-ISL.z)+2600*fbm(x/6000+9,z/6000,3);return lerp(h,-90,smooth(W.r0,W.r1,dc));}
+function rawH(x,z){if(WORLD)return rawHW(x,z);
  let h=55+45*fbm(x/4000+3.1,z/4000-1.7,4)+18*fbm(x/900,z/900,3);
  const mask=Math.min(1,smooth(-4500,-9500,x)+smooth(8800,13500,x)+smooth(5500,10500,z));
  if(mask>0){const rg=ridged(x/5200,z/5200,5);h+=mask*(150+1500*rg*(.55+.45*fbm(x/9000+5,z/9000,2)));}
@@ -254,7 +272,7 @@ function placeExtraAirports(){
  if(hb)AIRPORTS.push({id:'HBP',name:'Harbor Point',short:'Harbor',code:'HBP',x:hb.x,z:hb.zN+1050,elev:4,len:2100,wid:40,kind:'regional',land:-1,ils:true,als:true,seawall:true,corr:{slope:.03,lat:[300,800],len:5000,ends:[1]}});
  AIRPORTS.push({id:'FRL',name:'Frost Lake Ice Strip',short:'Frost Lake',code:'FRL',x:LAKE.x,z:LAKE.z,elev:.6,len:1800,wid:40,kind:'regional',land:1,ils:true,als:false,ice:true,corr:null});
  const fly=[];
- function sepOK(x,z,d){return !AIRPORTS.some(a=>Math.hypot(a.x-x,a.z-z)<d)&&Math.hypot(x-CITY.x,z-CITY.z)>CITY.r+1500&&Math.hypot(x-TOWN.x,z-TOWN.z)>TOWN.r+1200&&Math.hypot(x-LAKE.x,(z-LAKE.z)*1.3)>3400&&Math.hypot(x-1800,z+22200)>2500;}
+ function sepOK(x,z,d){return !AIRPORTS.some(a=>Math.hypot(a.x-x,a.z-z)<d)&&(WORLD||Math.hypot(x-CITY.x,z-CITY.z)>CITY.r+1500&&Math.hypot(x-TOWN.x,z-TOWN.z)>TOWN.r+1200&&Math.hypot(x-LAKE.x,(z-LAKE.z)*1.3)>3400&&Math.hypot(x-1800,z+22200)>2500);}
  function findFlat(x0,x1,z0,z1,len,lo,hi){let b=null;for(let x=x0;x<=x1;x+=250)for(let z=z0;z<=z1;z+=250){if(!sepOK(x,z,4500))continue;let mn=1e9,mx=-1e9,sum=0;
    for(let i=-3;i<=3;i++)for(let j=-1;j<=1;j++){const h=rawH(x+j*150,z+i*len/6);mn=Math.min(mn,h);mx=Math.max(mx,h);sum+=h;}const avg=sum/21;if(avg<lo||avg>hi)continue;const sc=mx-mn;if(!b||sc<b.sc)b={x,z,sc,avg};}return b;}
  function plainAirport(id,name,short,b,len,wid,land,o={}){if(!b)return;AIRPORTS.push(Object.assign({id,name,short,code:id,x:b.x,z:b.z,elev:Math.max(3,Math.round(b.avg)),len,wid,kind:'regional',land,ils:true,als:true},o));}
@@ -291,30 +309,34 @@ function placeExtraAirports(){
  {let b=null;for(const side of [1,-1])for(let z=-17000;z<=3000;z+=250){let xc=-1e9*side;for(let i=-3;i<=3;i++){const zz=z+i*400;for(let x=ISL.x+side*6000;Math.abs(x-ISL.x)<24000;x+=side*100)if(rawH(x,zz)<-2){xc=side>0?Math.max(xc,x):Math.min(xc,x);break;}}
    const x=xc+side*1100;if(Math.abs(x-ISL.x)>23000||!sepOK(x,z,5000)||!seaOK(x,z,2600,320))continue;const sc=Math.abs(z+7500);if(!b||sc<b.sc)b={x,z,sc,side};}
   if(b)AIRPORTS.push({id:'BWI',name:'Breakwater Island',short:'Breakwater',code:'BWI',x:b.x,z:b.z,elev:5,len:2400,wid:45,kind:'regional',land:-1,ils:true,als:true,seawall:true,corr:null});}
+ if(WORLD)AIRPORTS.length=2;
  {const RS=(()=>{const u=new URLSearchParams(location.search).get('rndseed');if(u)return {seed:+u};try{return JSON.parse(localStorage.getItem('vf_rnd')||'null');}catch(e){return null;}})();
   if(RS&&RS.seed){let a=RS.seed>>>0;const R=()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};
    const pick=v=>v[Math.floor(R()*v.length)],rng=(lo,hi)=>lo+R()*(hi-lo),wpick=v=>{let t=R()*v.reduce((s,e)=>s+e[1],0);for(const e of v){t-=e[1];if(t<=0)return e[0];}return v[0][0];};
    const N1=['Raven','Cedar','Iron','Silver','Granite','Misty','Falcon','Thunder','Echo','Willow','Black','Hollow','Storm','Pike','Bear','Cliff','Frost','Copper','Heron','Shadow','Red','Lost','Wind','Spruce','Eagle','Wolf','Ghost','Amber','Kestrel','Slate'];
-   const N2={flat:['Field','Plains','Meadows','Downs'],bowl:['Basin','Hollow','Bowl','Valley'],peaks:['Peaks','Summit','Spire','Crag','Horn'],canyon:['Gorge','Canyon','Pass','Gap','Ravine'],pier:['Point','Harbor','Pier','Head'],offshore:['Island','Reef','Key','Rock'],lake:['Lake','Lakeside','Shore','Waters']};
-   const LBL={flat:'lowland field',bowl:'mountain basin',peaks:'between tall peaks',canyon:'winding canyon approach',pier:'pier runway into the sea',offshore:'offshore island runway',lake:'approach over a lake',carrier:'carrier trap'};
+   const N2={paro:['Valley','Dzong','Gorge','Pass'],plateau:['Plateau','High Field','Tableland'],flat:['Field','Plains','Meadows','Downs'],bowl:['Basin','Hollow','Bowl','Valley'],peaks:['Peaks','Summit','Spire','Crag','Horn'],canyon:['Gorge','Canyon','Pass','Gap','Ravine'],pier:['Point','Harbor','Pier','Head'],offshore:['Island','Reef','Key','Rock'],lake:['Lake','Lakeside','Shore','Waters']};
+   const LBL={paro:'high valley, turning approach between giant walls',plateau:'high-altitude plateau',flat:'lowland field',bowl:'mountain basin',peaks:'between tall peaks',canyon:'winding canyon approach',pier:'pier runway into the sea',offshore:'offshore island runway',lake:'approach over a lake',carrier:'carrier trap'};
    const spot=(lo,hi,len,rg,sp,sep)=>{for(let k=0;k<900;k++){const x=ISL.x+rng(-15500,15500),z=ISL.z+rng(-15500,15500);if(!sepOK(x,z,sep||4000))continue;let mn=1e9,mx=-1e9,sum=0;
      for(let i=-3;i<=3;i++)for(let j=-1;j<=1;j++){const h=rawH(x+j*120,z+i*len/6);mn=Math.min(mn,h);mx=Math.max(mx,h);sum+=h;}const avg=sum/21;if(avg<lo||avg>hi||mx-mn>sp)continue;
      if(rg!==null){let ring=0;for(let q=0;q<12;q++){const an=q/12*TAU;ring+=rawH(x+Math.cos(an)*1400,z+Math.sin(an)*1400);}if(ring/12<avg+rg)continue;}return {x,z,avg,sc:mx-mn};}return null;};
    const spotR=(lo,hi,len,steps,sep)=>{for(const [rg,sp] of steps){const b=spot(lo,hi,len,rg,sp,sep);if(b)return b;}return null;};
    const FORCE=new URLSearchParams(location.search).get('rndtype');
    let ap=null,type=null;const n0=AIRPORTS.length;
-   for(let tr=0;tr<16&&!ap;tr++){type=FORCE||wpick([['flat',.8],['bowl',1.1],['peaks',1.6],['canyon',2],['pier',1.4],['offshore',1],['lake',1.6],...(tr===0?[['carrier',.35]]:[])]);
+   for(let tr=0;tr<16&&!ap;tr++){type=FORCE||wpick(WORLD?{himalaya:[['paro',3],['plateau',1.4],['peaks',1]],alpine:[['canyon',2],['paro',1.2],['bowl',1.3],['peaks',1.5]],fjord:[['pier',1.5],['canyon',1.3],['lake',.8],['offshore',.8],['flat',.5]],islands:[['pier',1.5],['offshore',1.5],['flat',1],['lake',1.2]]}[WORLD.style]:[['flat',.8],['bowl',1.1],['peaks',1.6],['canyon',2],['pier',1.4],['offshore',1],['lake',1.6],...(tr===0?[['carrier',.35]]:[])]);
     const cx=ISL.x+rng(-13500,13500),cz=ISL.z+rng(-13500,13500),W=[cx-5500,cx+5500,cz-5500,cz+5500];let name;do{name=pick(N1)+' '+pick(N2[type]||['']);}while(AIRPORTS.some(q=>q.name===name));
     let code;do{code=name.replace(/[^A-Z]/g,'').slice(0,1)+String.fromCharCode(65+Math.floor(R()*26))+String.fromCharCode(65+Math.floor(R()*26));}while(AIRPORTS.some(q=>q.code===code));
     const land=R()<.5?1:-1;
     if(type==='carrier'){ap=CARRIER_STUB;break;}
     if(type==='flat'){const len=Math.round(rng(1500,3000)/50)*50;plainAirport(code,name,name,spot(4,320,len,null,30),len,len>2400?45:len>1900?40:30,land);}
-    else if(type==='bowl'){const len=Math.round(rng(1150,1650)/50)*50;plainAirport(code,name,name,spotR(350,1100,len,[[60,140],[20,260]]),len,26,land,Object.assign({},MTN,{ils:R()<.5}));}
-    else if(type==='peaks'){const len=Math.round(rng(1150,1500)/50)*50;const b=spotR(550,1750,len,[[170,240],[110,380],[50,520]],2500);if(b){const pk=[];for(let i=0;i<9;i++){const side=i%2?1:-1,along=-land*rng(-2500,5200),lat=side*rng(1700,2900);pk.push({x:b.x+lat,z:b.z+along,h:rng(700,1350),r:rng(650,1000)});}
+    else if(type==='bowl'){const len=Math.round(rng(1150,1650)/50)*50;plainAirport(code,name,name,(WORLD?spotR(WORLD.base,WORLD.base+1100,len,[[150,200],[60,320]]):spotR(350,1100,len,[[60,140],[20,260]])),len,26,land,Object.assign({},MTN,{ils:R()<.5}));}
+    else if(type==='peaks'){const len=Math.round(rng(1150,1500)/50)*50;const b=WORLD?spotR(WORLD.base+200,WORLD.base+2200,len,[[400,300],[200,450],[80,650]],2500):spotR(550,1750,len,[[170,240],[110,380],[50,520]],2500);if(b){const pk=[];for(let i=0;i<9;i++){const side=i%2?1:-1,along=-land*rng(-2500,5200),lat=side*rng(1700,2900);pk.push({x:b.x+lat,z:b.z+along,h:rng(700,1350)*(WORLD&&WORLD.style==='himalaya'?3:WORLD&&WORLD.style==='alpine'?1.6:1),r:rng(650,1000)*(WORLD&&WORLD.style==='himalaya'?1.6:1)});}
       pk.push({x:b.x+rng(-400,400),z:b.z-land*(len/2+rng(3200,4200)),h:rng(600,950),r:rng(700,950)});RPEAKS=pk.filter(k=>AIRPORTS.every(q=>Math.hypot(q.x-k.x,q.z-k.z)>k.r*2.6+600));
       plainAirport(code,name,name,b,len,26,land,Object.assign({},MTN,{ils:R()<.35}));}}
     else if(type==='canyon'){const len=Math.round(rng(1150,1500)/50)*50,legs=[[rng(1800,2600),0]],nl=R()<.5?1:2;let sg=R()<.5?1:-1;for(let i=0;i<nl;i++){legs.push([rng(2200,5500),sg*rng(35,95)]);sg=-sg;}
-     canyonAirport(code,name,name,spotR(380,1500,len,[[80,200],[30,330],[-20,450]],3000),len,24,legs);}
+     canyonAirport(code,name,name,(WORLD?spotR(Math.max(25,WORLD.base-200),WORLD.base+1300,len,[[200,250],[80,400],[0,600]],3000):spotR(380,1500,len,[[80,200],[30,330],[-20,450]],3000)),len,24,legs);}
+    else if(type==='paro'){const len=Math.round(rng(1800,2400)/50)*50,legs=[[rng(1400,2100),0]],nl=R()<.4?2:3;let sg=R()<.5?1:-1;for(let i=0;i<nl;i++){legs.push([rng(2400,4800),sg*rng(30,80)]);if(R()<.75)sg=-sg;}
+     canyonAirport(code,name,name,spotR(WORLD.base-300,WORLD.base+1600,len,[[600,350],[300,550],[100,800]],3000),len,30,legs);}
+    else if(type==='plateau'){const len=Math.round(rng(3000,4000)/50)*50;plainAirport(code,name,name,spotR(WORLD.base+900,WORLD.base+2800,len,[[150,250],[50,420],[-100,650]],3000),len,45,land,{corr:{slope:.03,lat:[350,900],len:9000,ends:[1,-1]}});}
     else if(type==='pier'){const north=R()<.5,x=cx,len=Math.round(rng(1600,2400)/50)*50,out=rng(500,1300);let zc=null;
      if(north){for(let z=ISL.z-7000;z>=ISL.z-26000;z-=100)if(rawH(x,z)<1){zc=z;break;}}else{for(let z=ISL.z+7000;z<=ISL.z+25000;z+=100)if(rawH(x,z)<1){zc=z;break;}}
      if(zc!==null){const L=north?-1:1,thr=zc+L*out,z=thr-L*len/2;if(rawH(x,thr)<-6&&rawH(x,thr+L*700)<-6&&sepOK(x,z,3500)&&Math.abs(z-ISL.z)<24000)AIRPORTS.push({id:code,name,short:name,code,x,z,elev:4,len,wid:len>2000?40:30,kind:'regional',land:L,ils:true,als:true,seawall:true,corr:{slope:.03,lat:[250,700],len:5000,ends:[-L]}});}}
@@ -326,7 +348,7 @@ function placeExtraAirports(){
        plainAirport(code,name,name,b,len,len>2200?40:32,land);}}}
     if(AIRPORTS.length>n0)ap=AIRPORTS[AIRPORTS.length-1];}
    if(ap){ap.rnd=type==='carrier'?null:type;RNDSC={seed:RS.seed,type,label:LBL[type],R,pick,rng,wpick,ap:ap===CARRIER_STUB?null:ap};}}}
- CARRIER={id:'CVN',name:'CVN Resolute',short:'Resolute',code:'CVN',x:-22000,z:-7500,elev:20,len:330,wid:30,kind:'carrier',land:1,ils:true,gs:3.5,tdzOff:76,corr:null};AIRPORTS.push(CARRIER);
+ if(!WORLD){CARRIER={id:'CVN',name:'CVN Resolute',short:'Resolute',code:'CVN',x:-22000,z:-7500,elev:20,len:330,wid:30,kind:'carrier',land:1,ils:true,gs:3.5,tdzOff:76,corr:null};AIRPORTS.push(CARRIER);}
 }
 placeExtraAirports();
 const DECKS=AIRPORTS.filter(a=>a.seawall);
@@ -338,7 +360,7 @@ function surfH(x,z){const c=CARRIER;if(c&&Math.abs(x-c.x)<30&&Math.abs(z-c.z)<16
 function height(x,z){
  let h=rawH(x,z);
  const dcity=Math.hypot(x-CITY.x,z-CITY.z);
- h=lerp(CITY.elev+ (h-CITY.elev)*.15,h,smooth(CITY.r*.8,CITY.r*1.4,dcity));
+ if(!WORLD)h=lerp(CITY.elev+ (h-CITY.elev)*.15,h,smooth(CITY.r*.8,CITY.r*1.4,dcity));
  for(const ap of AIRPORTS){
   if(ap.kind==='carrier')continue;const r=apRect(ap);
   const dx=Math.max(r.x0-x,x-r.x1,0),dz=Math.max(Math.abs(z-ap.z)-r.zh,0);
@@ -441,16 +463,16 @@ function buildTerrain(){
   if(h<1.5){c.copy(h<-4?C.wet:C.sand);}
   else{
    c.copy(C.g1).lerp(C.g2,clamp(.5+n1,0,1));
-   if(fbm(x/2500+40,z/2500,3)>.05&&h<900)c.lerp(C.forest,.65);
+   if(fbm(x/2500+40,z/2500,3)>.05&&h<(WORLD?WORLD.tree*.95:900))c.lerp(C.forest,.65);
    if(h<220&&slope<.03&&!nearAirport(x,z,0)){
     const fx=Math.floor((x*.8+z*.6)/420),fz=Math.floor((z*.8-x*.6)/300);const hv=hash(fx,fz);
     if(hv<.62&&fbm(x/5000+11,z/5000,2)>-.15)c.copy(C.fields[(hv*97|0)%C.fields.length]);
    }
    if(nearAirport(x,z,-60))c.copy(C.apt).lerp(C.g2,.3+.2*n2);
    if(nearIce(x,z))c.set('#dfe8ee');
-   const dcity=Math.hypot(x-CITY.x,z-CITY.z);if(dcity<CITY.r*1.05)c.lerp(C.city,smooth(CITY.r*1.05,CITY.r*.7,dcity)*.85);
-   const rk=smooth(.18,.38,slope)+smooth(500,900,h)*.6;if(rk>0)c.lerp(tmp.copy(C.rock).lerp(C.rock2,clamp(n2*.5+.5,0,1)),clamp(rk,0,1));
-   const sn=smooth(1050+120*n1,1250+120*n1,h)*(1-smooth(.35,.6,slope));if(sn>0)c.lerp(C.snow,sn);
+   const dcity=WORLD?1e9:Math.hypot(x-CITY.x,z-CITY.z);if(dcity<CITY.r*1.05)c.lerp(C.city,smooth(CITY.r*1.05,CITY.r*.7,dcity)*.85);
+   const RH=WORLD?WORLD.rock:500;const rk=smooth(.18,.38,slope)+smooth(RH,RH*1.8,h)*.6;if(rk>0)c.lerp(tmp.copy(C.rock).lerp(C.rock2,clamp(n2*.5+.5,0,1)),clamp(rk,0,1));
+   const SNW=WORLD?WORLD.snow:1050;const sn=smooth(SNW+120*n1,SNW+200+120*n1,h)*(1-smooth(.35,.6,slope));if(sn>0)c.lerp(C.snow,sn);
    if(h<4)c.lerp(C.sand,smooth(4,1.5,h));
   }
   const v=.92+.16*n2;col[i*3]=c.r*v;col[i*3+1]=c.g*v;col[i*3+2]=c.b*v;
@@ -621,7 +643,7 @@ function evalUpdate(){if(!started||!plane)return;if(S.ev&&S.ev.cont&&!S.onGround
  if(SC.start==='takeoff'&&!SC.fail)return;
  const agl=(S.pos.y-P.gearH-B.elev)/FT,along=(S.pos.z-R.tdzZ)*R.L;
  if(!E.gate&&S.airborne&&!S.onGround&&agl<500&&agl>100&&along>0&&along<6000){const [fcl]=flapCL(),vT=Math.sqrt(2*P.W/(1.225*P.S*(P.CL0+P.CLa*P.aApp+fcl)))+5*KT;
-  E.gate={dv:(S.V-vT)/KT,fpm:-S.vel.y/FT*60,lat:Math.abs(S.pos.x-B.x),cfg:S.gearPos>.98&&(S.flapIdx>=P.landFlap||S.dmg.flapsJam||SC.fail==='flapless'||!P.model.windows),vT};}
+  E.gate={dv:(S.V*sigAt(S.pos.y)-vT)/KT,fpm:-S.vel.y/FT*60,lat:Math.abs(S.pos.x-B.x),cfg:S.gearPos>.98&&(S.flapIdx>=P.landFlap||S.dmg.flapsJam||SC.fail==='flapless'||!P.model.windows),vT};}
  if(!E.td&&S.touch&&S.onGround){E.td={past:(R.thrZ-S.pos.z)*R.L,off:Math.abs(S.pos.x-B.x),fpm:S.touch.fpm,dv:E.gate?(S.V-E.gate.vT)/KT:0,rw:!!S.touch.rw};}
  const done=S.crashed||S.ditched||(S.landed&&Math.hypot(S.vel.x,S.vel.z)<1);if(!done)return;if(!E.doneT)E.doneT=performance.now();if(performance.now()-E.doneT<1500)return;E.shown=1;
  const items=[];let sc=100;const add=(ok,label,pen)=>{items.push([ok,label]);if(!ok)sc-=pen;};
@@ -793,7 +815,7 @@ function buildCity(){
 }
 function buildHouses(){
  const pts=[];setSeed(99);
- for(let i=0;i<420;i++){const a=rnd()*TAU,r=Math.sqrt(rnd())*TOWN.r;pts.push([TOWN.x+Math.cos(a)*r,TOWN.z+Math.sin(a)*r]);}
+ for(let i=0;i<(WORLD?0:420);i++){const a=rnd()*TAU,r=Math.sqrt(rnd())*TOWN.r;pts.push([TOWN.x+Math.cos(a)*r,TOWN.z+Math.sin(a)*r]);}
  for(let i=0;i<4000&&pts.length<700;i++){const x=ISL.x+(rnd()-.5)*30000,z=ISL.z+(rnd()-.5)*30000;const h=groundH(x,z);if(h>5&&h<200&&!nearAirport(x,z,200)&&Math.hypot(x-CITY.x,z-CITY.z)>CITY.r*1.2)pts.push([x,z]);}
  const box=new THREE.BoxGeometry(1,1,1).translate(0,.5,0),roofG=new THREE.ConeGeometry(Math.SQRT1_2,1,4,1).rotateY(Math.PI/4).translate(0,.5,0);
  const walls=new THREE.InstancedMesh(box,mat('#ffffff',{roughness:.85,metalness:0}),pts.length),roofs=new THREE.InstancedMesh(roofG,mat('#ffffff',{roughness:.8,metalness:0}),pts.length);
@@ -806,7 +828,7 @@ function buildHouses(){
 function buildTrees(){
  const cone=[],ball=[];setSeed(2024);
  for(let i=0;i<90000&&cone.length+ball.length<16000;i++){
-  const x=T.x0+rnd()*T.size,z=T.z0+rnd()*T.size;const h=groundH(x,z);if(h<4||h>950)continue;
+  const x=T.x0+rnd()*T.size,z=T.z0+rnd()*T.size;const h=groundH(x,z);if(h<4||h>(WORLD?WORLD.tree:950))continue;
   const fo=fbm(x/2500+40,z/2500,3);if(fo<.05&&rnd()>.04)continue;
   if(nearAirport(x,z,120)||Math.hypot(x-CITY.x,z-CITY.z)<CITY.r*1.05||Math.hypot(x-TOWN.x,z-TOWN.z)<TOWN.r*.6)continue;
   const s=groundH(x+15,z)-h,s2=groundH(x,z+15)-h;if(Math.abs(s)>8||Math.abs(s2)>8)continue;
@@ -1017,14 +1039,14 @@ const SCEN={
 };
 SCEN.random={name:'🎲 Random landing — a new airfield and challenge every roll',dest:'B',start:'approach'};
 if(RNDSC){const {R,pick,rng,wpick}=RNDSC,ap=RNDSC.ap||CARRIER,type=RNDSC.type;const MIN={lj45:1050,f16:1000,f18:1000,a10:1000,a20n:1600,b738:1700,b77w:2300,b744:2400,a388:2500};
- const mtn=['bowl','peaks','canyon'].includes(type);const pool=type==='carrier'?['f18']:Object.keys(MIN).filter(k=>MIN[k]<=ap.len&&(!mtn||['lj45','a10','f16','f18','b738','a20n'].includes(k)));
+ const mtn=['bowl','peaks','canyon','paro'].includes(type);const pool=type==='carrier'?['f18']:Object.keys(MIN).filter(k=>MIN[k]<=ap.len&&(!mtn||['lj45','a10','f16','f18','b738','a20n'].includes(k)));
  const plane=wpick(pool.map(k=>[k,['f16','f18','a10'].includes(k)?.25:1]));const ils=ap.ils!==false;
  const weather=wpick([['clear',.8],['scattered',1.2],['overcast',1.2],['rain',1.4],['storm',1.1],['fog',ils?1:.3],['snow',1],...(ils?[['worst',.3]]:[])]);
  const time=pick(['dawn','noon','noon','sunset','night']),windSpd=Math.round(Math.pow(R(),.75)*35),windDir=Math.floor(R()*36)*10,gust=Math.round(R()*18);
  const fail=type==='carrier'||R()>.38?null:pick(['engine','flapless','gear','shear','blocked'].filter(f=>!(f==='engine'&&plane==='f16')));
  const PN=(PLANES.find(q=>q.id===plane)||{}).name||plane,FL={engine:'engine failure',flapless:'flaps jammed',gear:'gear failure',shear:'windshear',blocked:'runway blocked'};
  const xw=Math.round(Math.abs(windSpd*Math.sin((windDir-rwyInfo(ap).hdg)*D2R)));
- SCEN.random={name:`🎲 ${ap.name} (${ap.code}) — ${RNDSC.label}`,sub:`${PN} · ${WEATHER[weather].name} · ${TIMES[time].name} · wind ${String(windDir).padStart(3,'0')}°/${windSpd} kt (${xw} kt crosswind)${gust>8?' · gusts':''}${fail?' · '+FL[fail]:''}${ils?'':' · no ILS'}`,
+ CLOFF=WORLD?ap.elev:0;SCEN.random={name:`🎲 ${WORLD?WORLD.label+' · ':''}${ap.name} (${ap.code}, ${Math.round(ap.elev/FT).toLocaleString('en-US')} ft) — ${RNDSC.label}`,sub:`${PN} · ${WEATHER[weather].name} · ${TIMES[time].name} · wind ${String(windDir).padStart(3,'0')}°/${windSpd} kt (${xw} kt crosswind)${gust>8?' · gusts':''}${fail?' · '+FL[fail]:''}${ils?'':' · no ILS'}`,
   dest:ap.id,start:ap.path?'via':'approach',dist:Math.round(rng(5500,9000)),set:{plane,weather,time,windDir,windSpd},gust,fail};}
 function newRandom(autofly){try{localStorage.setItem('vf_rnd',JSON.stringify({seed:(Math.random()*4294967295)>>>0}));settings.start='random';localStorage.setItem('vibeflight',JSON.stringify(settings));if(autofly)localStorage.setItem('vf_autofly','1');}catch(e){}
  const m=document.getElementById('menu');if(m){m.style.display='flex';m.innerHTML='<div class="panel" style="margin:auto;font-size:18px">🎲 Generating a new airfield…</div>';}setTimeout(()=>location.reload(),30);}
@@ -1052,13 +1074,13 @@ function applyEnv(){
  if(cityMat)cityMat.emissiveIntensity=env.night>.3?1.6*env.night:0;
  for(const m of nightMats)m.emissiveIntensity=env.night>.3?.55*env.night:0;for(const p of lightPools)p.material.opacity=env.night>.3?.5*env.night:0;
  lightMat.uniforms.uNight.value=env.night;
- const DF={normal:{t:1,g:1},hard:{t:1.3,g:1.5},expert:{t:1.6,g:2}}[settings.diff]||{t:1,g:1};env.turb=w.turb*DF.t;env.gustK=(Math.max(0,w.turb-.1)*4+settings.windSpd*KT*.35+(scen().gust||0)*KT)*DF.g;env.precip=w.precip;env.lightning=!!w.lightning;env.base=w.base;env.heavy=!!w.heavy;env.cover=w.cover;
+ const DF={normal:{t:1,g:1},hard:{t:1.3,g:1.5},expert:{t:1.6,g:2}}[settings.diff]||{t:1,g:1};env.turb=w.turb*DF.t;env.gustK=(Math.max(0,w.turb-.1)*4+settings.windSpd*KT*.35+(scen().gust||0)*KT)*DF.g;env.precip=w.precip;env.lightning=!!w.lightning;env.base=w.base+CLOFF;env.heavy=!!w.heavy;env.cover=w.cover;
  const wd=settings.windDir*D2R,ws=settings.windSpd*KT;env.wind.set(-Math.sin(wd)*ws,0,Math.cos(wd)*ws);
  cloudMat.uniforms.lit.value.set(t.night?'#2a3140':'#ffffff').lerp(new THREE.Color(t.night?'#1a1e26':'#b9bec4'),w.dim);
  if(settings.time==='sunset'||settings.time==='dawn')cloudMat.uniforms.lit.value.lerp(new THREE.Color(t.sun),.45);
  cloudMat.uniforms.lit.value.multiplyScalar(dk);cloudMat.uniforms.shade.value.copy(cloudMat.uniforms.lit.value).multiplyScalar(w.heavy?.45:.68);
  cloudMat.uniforms.fogCol.value.copy(hor);
- genClouds({cover:w.cover,base:w.base,seed:settings.weather.length*101});
+ genClouds({cover:w.cover,base:w.base+CLOFF,seed:settings.weather.length*101});
  rain.visible=w.precip==='rain';snow.visible=w.precip==='snow';rain.material.opacity=w.heavy?.55:.4;
  const shOK=settings.shadows&&QL[qLevel].sh>0;renderer.shadowMap.enabled=shOK;sun.castShadow=shOK&&t.el>2&&!t.night&&w.dim<.7;
  scene.traverse(o=>{if(o.material&&o.material.needsUpdate!==undefined&&o.isMesh)o.material.needsUpdate=true;});
@@ -1138,7 +1160,7 @@ function resetFlight(){
   if(via){const n=B.path.length,S0=B.path[n-1];S.pos.set(S0.x,B.elev+B.pathLen*.04+P.gearH+60,S0.z);}
   else if(app)S.pos.set(B.x,B.elev+dist*Math.tan(gs*D2R)+P.gearH,RI.tdzZ+RI.L*dist);
   else S.pos.set(A.x,A.elev+900,A.z-5000);
-  const n2=(B.path||[]).length,hd=via?(Math.atan2(B.path[n2-2].x-B.path[n2-1].x,-(B.path[n2-2].z-B.path[n2-1].z))*R2D+360)%360:(app?RI.hdg:0);S.q.copy(quatFrom(hd,alpha*R2D-gs,0));S.vel.set(Math.sin(hd*D2R)*Math.cos(gs*D2R)*V,-Math.sin(gs*D2R)*V,-Math.cos(hd*D2R)*Math.cos(gs*D2R)*V);S.viaIdx=via?0:(B.vias||[]).length;S.onGround=false;S.airborne=true;S.timerOn=true;S.airT=99;
+  const n2=(B.path||[]).length,hd=via?(Math.atan2(B.path[n2-2].x-B.path[n2-1].x,-(B.path[n2-2].z-B.path[n2-1].z))*R2D+360)%360:(app?RI.hdg:0);S.q.copy(quatFrom(hd,alpha*R2D-gs,0));{const Vt=V/sigAt(S.pos.y);S.vel.set(Math.sin(hd*D2R)*Math.cos(gs*D2R)*Vt,-Math.sin(gs*D2R)*Vt,-Math.cos(hd*D2R)*Math.cos(gs*D2R)*Vt);}S.viaIdx=via?0:(B.vias||[]).length;S.onGround=false;S.airborne=true;S.timerOn=true;S.airT=99;
   msg(app?`On final for runway ${RI.num} at ${B.short}. Vref ${Math.round(V/KT-5)} kt — ${B.ils===false?'visual approach, use the PAPI lights':'follow the ILS needles / PAPI'}`:`Lakeside is 10 km ahead. Follow the magenta bearing pointer.`,7,'#7fd6ff');
  }
  if(SC.fail==='flapless'){S.dmg.flapsJam=true;msg('FLAPS JAMMED UP — fly a fast approach, expect a long landing roll',7,'#ffb020');}
@@ -1184,7 +1206,7 @@ function apControl(dt){const a=S.ap,B=DEST;if(S.crashed||S.ditched){a.on=false;r
  if(a.locCap&&!a.gsCap&&along<-150){apOff('glideslope not captured');msg('GO AROUND — too high for the glideslope',5,'#ff5a4d');return;}
  if(a.gsCap&&!a.flare)a.gsI=clamp((a.gsI||0)+(gsAlt-S.pos.y)*dt,-40,40);
  let vsCmd;if(a.gsCap)vsCmd=-S.V*Math.tan(RI.gs*D2R)+(gsAlt-S.pos.y)*.16+(a.gsI||0)*.04;else if((a.locCap||inZone)&&along>0&&gsDev>.35){vsCmd=clamp(-S.V*Math.tan(RI.gs*D2R)-(S.pos.y-gsAlt)*.04,-16,-3);a.altT=S.pos.y;}else vsCmd=clamp((a.altT-S.pos.y)*.1,-6,6);
- const Vp=a.Vs===undefined?S.V:a.Vs;a.Vs=lerp(Vp,S.V,Math.min(1,dt*.5));a.acc=lerp(a.acc||0,(a.Vs-Vp)/dt,Math.min(1,dt*.5));
+ const Vp=a.Vs===undefined?S.V*sigAt(S.pos.y):a.Vs;a.Vs=lerp(Vp,S.V*sigAt(S.pos.y),Math.min(1,dt*.5));a.acc=lerp(a.acc||0,(a.Vs-Vp)/dt,Math.min(1,dt*.5));
  const carrier=B.kind==='carrier',flareH=carrier?-1:11+P.len*.2+Math.max(0,P.mass-1e5)/4e4;if(a.gsCap&&agl<flareH&&!a.flare){a.flare=true;a.flareV=S.vel.y;}
  if(a.flare)vsCmd=Math.min(-.7,a.flareV*clamp(agl/flareH,0,1)*.85);
  if(!S.onGround){const V=Math.max(30,S.V),gamC=Math.asin(clamp(vsCmd/V,-.5,.5)),gam=Math.asin(clamp(S.vel.y/V,-.9,.9));
@@ -1293,7 +1315,7 @@ function physicsStep(dt){
   const gl=s.gLoad,hi=P.maxG*1.35,lo=-P.maxG*.6;
   if(gl>hi||gl<lo){const ex=gl>hi?gl-hi:lo-gl;D.wingL=Math.min(1,D.wingL+ex*dt*.25);D.wingR=Math.min(1,D.wingR+ex*dt*.25);addHull(ex*dt*.08);
    if(!s.overMsg){msg('OVERSTRESS — wings damaged!',3,'#ff5a4d');s.overMsg=1;}}else s.overMsg=0;
-  if(s.flapDeg>.5&&!D.flapsJam&&V/KT>P.flaps[s.flapIdx].vmax*1.25){D.flapsJam=true;msg('Flaps damaged by overspeed — jammed',4,'#ff5a4d');}
+  if(s.flapDeg>.5&&!D.flapsJam&&V*sigAt(s.pos.y)/KT>P.flaps[s.flapIdx].vmax*1.25){D.flapsJam=true;msg('Flaps damaged by overspeed — jammed',4,'#ff5a4d');}
  }
  // ---- ground / water contact
  if(CARRIER&&!s.crashed&&Math.abs(s.pos.x-CARRIER.x)<34&&Math.abs(s.pos.z-CARRIER.z)<172&&s.pos.y<CARRIER.elev-1&&s.pos.y>.5)destroy('ramp strike — flew into the carrier');
@@ -1310,7 +1332,7 @@ function physicsStep(dt){
   const impact=!s.onGround&&s.airT>.6;
   if(impact){
    if(water){if(!s.ditched){s.ditched=true;D.eng=1;s.timerOn=false;
-     const sev=Math.max(0,(spd-P.vref*1.15)/(P.vref*.8))+Math.max(0,(vn-3)/8)+(Math.abs(roll)>15?.4:0);
+     const sev=Math.max(0,(spd*sigAt(s.pos.y)-P.vref*1.15)/(P.vref*.8))+Math.max(0,(vn-3)/8)+(Math.abs(roll)>15?.4:0);
      addHull(.2+sev*.6);if(!s.crashed)msg(`Ditched in the water${D.hull>.7?' — heavy damage':''}. Press Enter to restart`,999,'#4cc2ff');}}
    else if(vn>28&&!s.crashed)destroy(`hit the ground at ${fmt(Math.round(vn/FT*60))} ft/min`);
    else if(!s.crashed){
@@ -1705,14 +1727,14 @@ function drawDiagram(ap,x0,y0,sz,hdg){
  H.strokeStyle='#3c424b';H.lineWidth=1;H.strokeRect(x0+.5,y0+.5,sz,sz);}
 function buildMiniMap(){const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d'),img=x.createImageData(256,256);
  for(let j=0;j<256;j++)for(let i=0;i<256;i++){const wx=T.x0+i/256*T.size,wz=T.z0+j/256*T.size,h=groundH(wx,wz),o=(j*256+i)*4;
-  let r,g,b;if(h<0){r=24;g=64;b=96;}else if(h>1000){r=225;g=228;b=232;}else if(h>450){r=120;g=112;b=100;}else{r=70+h*.1;g=110+h*.05;b=55;}
-  if(Math.hypot(wx-CITY.x,wz-CITY.z)<CITY.r*.9&&h>0){r=g=b=120;}img.data.set([r,g,b,255],o);}
+  const SN=WORLD?WORLD.snow:1000,RK=WORLD?WORLD.rock:450,B0=WORLD?Math.max(0,WORLD.base-300):0;let r,g,b;if(h<0){r=24;g=64;b=96;}else if(h>SN){r=225;g=228;b=232;}else if(h>RK){const k=Math.min(1,(h-RK)/(SN-RK));r=120+k*40;g=112+k*40;b=100+k*45;}else{const k=Math.max(0,h-B0)/Math.max(1,RK-B0)*450;r=70+k*.1;g=110+k*.05;b=55;}
+  if(!WORLD&&Math.hypot(wx-CITY.x,wz-CITY.z)<CITY.r*.9&&h>0){r=g=b=120;}img.data.set([r,g,b,255],o);}
  x.putImageData(img,0,0);miniMap=c;}
 function w2m(x,z,s,ox,oy){return [ox+(x-T.x0)/T.size*s,oy+(z-T.z0)/T.size*s];}
 
 function drawHUD(dt){
  const W=innerWidth,Hh=innerHeight;H.clearRect(0,0,W,Hh);if(!started)return;
- const kt=S.V/KT,ft=S.pos.y/FT,fpm=S.vel.y/FT*60,hdg=headingOf(S.q),e=new THREE.Euler().setFromQuaternion(S.q,'YXZ'),pitch=e.x*R2D,roll=-e.z*R2D;
+ const kt=S.V*sigAt(S.pos.y)/KT,ft=S.pos.y/FT,fpm=S.vel.y/FT*60,hdg=headingOf(S.q),e=new THREE.Euler().setFromQuaternion(S.q,'YXZ'),pitch=e.x*R2D,roll=-e.z*R2D;
  let dh=hdg-S.lastHdg;if(dh>180)dh-=360;if(dh<-180)dh+=360;S.lastHdg=hdg;if(dt>0)S.turnRate+=(dh/dt-S.turnRate)*Math.min(1,dt*4);
  const RI=rwyInfo(DEST),tdz={x:DEST.x,z:RI.tdzZ,y:DEST.elev};const dx=tdz.x-S.pos.x,dz=tdz.z-S.pos.z,dist=Math.hypot(dx,dz);
  const VS=DEST.vias||[];while(S.viaIdx<VS.length&&Math.hypot(S.pos.x-VS[S.viaIdx].x,S.pos.z-VS[S.viaIdx].z)<900)S.viaIdx++;
@@ -2011,7 +2033,7 @@ wd.oninput=()=>{settings.windDir=+wd.value;syncInputs();};wsp.oninput=()=>{setti
 function bestScores(){try{return JSON.parse(localStorage.getItem('vf_best')||'{}');}catch(e){return {};}}
 function scenList(){const el=document.getElementById('scenList');const B=bestScores();const groups=[['Random',['random']],['Classic',['takeoff','approach','air']],['Airports',['ridge','ice','carrier']],['Over water',['harbor','gull','sandspit','breakwater']],['Mountain & canyon',['hidden','eagle','saddle','hiddenNight','ridgeWave','ridgeSnow','ridgeEfato','ridgeBlocked']],['Emergencies',['engine','flapless','gear','shear']]];
  el.innerHTML=groups.map(([g,ks])=>`<div class="grp">${g}</div>`+ks.filter(k=>SCEN[k]).map(k=>`<div class="sc${settings.start===k?' sel':''}" data-k="${k}"><span>${SCEN[k].name}${k==='random'&&SCEN[k].sub?`<br><small style="color:#8b98a8">${SCEN[k].sub} · click again for a new roll</small>`:''}</span><span class="best">${B[k]?B[k].g+' · '+B[k].s:''}</span></div>`).join('')).join('');
- el.querySelectorAll('.sc').forEach(d=>d.onclick=()=>{if(d.dataset.k==='random'&&(settings.start==='random'||!SCEN.random.set)){newRandom(false);return;}settings.start=d.dataset.k;const st=SCEN[settings.start].set;if(st)Object.assign(settings,st);cards();seg('weatherBtns',WEATHER,'weather');seg('timeBtns',TIMES,'time');syncInputs();scenList();});}document.getElementById('invertChk').onchange=e=>settings.invert=e.target.checked;document.getElementById('shadowChk').onchange=e=>settings.shadows=e.target.checked;
+ el.querySelectorAll('.sc').forEach(d=>d.onclick=()=>{if(WORLD&&d.dataset.k!=='random'){settings.start=d.dataset.k;const st=SCEN[settings.start].set;if(st)Object.assign(settings,st);try{localStorage.setItem('vibeflight',JSON.stringify(settings));}catch(e){}location.reload();return;}if(d.dataset.k==='random'&&(settings.start==='random'||!SCEN.random.set)){newRandom(false);return;}settings.start=d.dataset.k;const st=SCEN[settings.start].set;if(st)Object.assign(settings,st);cards();seg('weatherBtns',WEATHER,'weather');seg('timeBtns',TIMES,'time');syncInputs();scenList();});}document.getElementById('invertChk').onchange=e=>settings.invert=e.target.checked;document.getElementById('shadowChk').onchange=e=>settings.shadows=e.target.checked;
 function openMenu(inFlight){document.getElementById('result').style.display='none';setTimeout(scenList,0);const sw=document.getElementById('swWarn');if(/swiftshader|llvmpipe|softpipe|software/i.test(GPU)){sw.style.display='block';sw.innerHTML='⚠ Your browser is drawing 3D <b>without GPU acceleration</b> (software renderer: '+GPU.replace(/[<>]/g,'').slice(0,60)+'). It will be slow. Turn on <b>hardware acceleration</b> in the browser settings (Chrome: Settings → System; check chrome://gpu) and reload.';}paused=true;keys.clear();cards();seg('weatherBtns',WEATHER,'weather');seg('timeBtns',TIMES,'time');syncInputs();
  document.getElementById('resumeBtn').style.display=inFlight&&started&&!S.crashed?'':'none';document.getElementById('menu').style.display='flex';}
 function closeMenu(){document.getElementById('menu').style.display='none';try{localStorage.setItem('vibeflight',JSON.stringify(settings));}catch(e){}applyEnv();applyQuality();Snd.init();paused=false;}
@@ -2040,8 +2062,8 @@ function frame(now){
 setTimeout(()=>{
  buildTerrain();
   {truck=new THREE.Group();const tb=new THREE.Mesh(new THREE.BoxGeometry(3,3.2,9).translate(0,1.9,0),mat('#e0b400'));const lb=new THREE.Mesh(new THREE.BoxGeometry(2.6,.4,.6).translate(0,3.7,-3),new THREE.MeshBasicMaterial({color:0xff8800}));truck.add(tb,lb);truck.visible=false;scene.add(shadowify(truck));}
- for(const ap of AIRPORTS){if(ap.kind==='intl')buildAirport(ap);else if(ap.kind==='regional')buildRegional(ap);else buildCarrier(ap);}
- buildCity();buildHouses();buildTrees();buildRoad();buildLandmarks();
+ for(const ap of AIRPORTS){if(ap.off)continue;if(ap.kind==='intl')buildAirport(ap);else if(ap.kind==='regional')buildRegional(ap);else buildCarrier(ap);}
+ if(!WORLD)buildCity();buildHouses();buildTrees();if(!WORLD){buildRoad();buildLandmarks();}
  pointsFrom(LP);papiPoints=buildPapiPoints();initRouteLights();
  {const B2={pos:[0,0,0],col:[1,.6,.05],size:[1.6],bright:[1],blink:[0],phase:[0]};ballPts=pointsFrom(B2);}
  buildMiniMap();
@@ -2057,7 +2079,7 @@ setTimeout(()=>{
   if(qs.get('demo')==='taxi'){const B=DEST;S.pos.set(B.x,B.elev+P.gearH,B.z-1250);S.vel.set(0,0,-8);S.q.copy(quatFrom(0,0,0));S.onGround=true;S.airborne=true;S.airT=0;S.gearDown=true;S.gearPos=1;S.thr=0;S.n1=.05;
    S.atc.start=1;S.atc.land=1;S.time=124;say(`Lakeside Tower: ${ATC.cs}, wind 020 at 6, runway 36, cleared to land.`);atcUpdate(.01);msgs.length=0;camMode=+(qs.get('cam')||0);}}
  if(qs.has('selftest'))setTimeout(selfTest,50);
- if(qs.has('rndseed'))console.log('RNDTEST '+JSON.stringify({name:SCEN.random.name,sub:SCEN.random.sub,start:SCEN.random.start,dest:SCEN.random.dest,ap:DEST&&{x:Math.round(DEST.x),z:Math.round(DEST.z),elev:DEST.elev,len:DEST.len,land:DEST.land},lake:RLAKE&&{x:Math.round(RLAKE.x),z:Math.round(RLAKE.z),r:Math.round(RLAKE.r)}}));
+ if(qs.has('rndseed'))console.log('RNDTEST '+JSON.stringify({world:WORLD&&WORLD.style,maxH:WORLD?Math.round(HGT.reduce((m,v)=>v>m?v:m,-1e9)):0,name:SCEN.random.name,sub:SCEN.random.sub,start:SCEN.random.start,dest:SCEN.random.dest,ap:DEST&&{x:Math.round(DEST.x),z:Math.round(DEST.z),elev:DEST.elev,len:DEST.len,land:DEST.land},lake:RLAKE&&{x:Math.round(RLAKE.x),z:Math.round(RLAKE.z),r:Math.round(RLAKE.r)}}));
  try{if(localStorage.getItem('vf_autofly')){localStorage.removeItem('vf_autofly');setTimeout(()=>document.getElementById('flyBtn').click(),50);}}catch(e){}
  if(qs.has('altest'))setTimeout(()=>{const h=1/120,[key,id]=qs.get('altest').split(':');for(let r=0;r<+(qs.get('n')||4);r++){settings.plane=id;settings.start=key;const st=SCEN[key].set;Object.assign(settings,{weather:st.weather,windDir:st.windDir,windSpd:st.windSpd});applyEnv();resetFlight();apEngage();S.abSet=4;S.abArmed=true;let t=0,maxX=0,tdT=0,ev=[];
   for(;t<300;t+=h){physicsStep(h);if(S.onGround&&S.airborne){if(!tdT)tdT=t;const x=S.pos.x-DEST.x;if(Math.abs(x)>maxX){maxX=Math.abs(x);}if(((t-tdT)*4|0)!==(((t-h-tdT)*4)|0)&&t-tdT<40)ev.push(`${(t-tdT).toFixed(1)}:${x.toFixed(1)}/${(Math.hypot(S.vel.x,S.vel.z)/KT).toFixed(0)}`);}if(S.crashed||(S.onGround&&S.airborne&&Math.hypot(S.vel.x,S.vel.z)<1))break;}

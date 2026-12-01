@@ -10,8 +10,8 @@ A browser flight sim in a single `index.html` (Three.js, no build step). Take of
 | 737 glass cockpit: PFD, ND, EICAS, MCP, CDUs | F-16 cockpit: HUD in the combiner, ILS needles, MFDs | Night: runway, taxiway and approach lights, landing lights |
 | ![A380 in a thunderstorm](docs/img/storm_a380.png) | ![F/A-18 at sunset](docs/img/sunset_f18.png) | ![ATC taxi instructions at night](docs/img/taxi_atc.png) |
 | A380 on approach in a thunderstorm | F/A-18 at sunset over the island | After landing: ATC taxi instructions, airport diagram |
-| ![Harbor Point pier runway](docs/img/harbor_pier.png) | ![Breakwater Island offshore runway](docs/img/breakwater_island.png) | |
-| Harbor Point: runway pier 900 m into the sea | Breakwater Island: offshore runway and causeway | |
+| ![Harbor Point pier runway](docs/img/harbor_pier.png) | ![Breakwater Island offshore runway](docs/img/breakwater_island.png) | ![Random Himalaya world](docs/img/random_himalaya.png) |
+| Harbor Point: runway pier 900 m into the sea | Breakwater Island: offshore runway and causeway | Random Himalaya world: high valley airfield |
 
 ## Play
 
@@ -68,9 +68,11 @@ Press **F1** in game for the full key list.
 - Weather: clear, scattered, overcast, rain, thunderstorm (with lightning and thunder), fog and snow, plus wind direction and speed. Time of day: dawn, midday, sunset or night.
 
 **Scenarios (menu → Scenario)**: 22 scenarios at 20 different airfields.
-- **🎲 Random landing:** every roll generates a brand-new airfield at a random spot, plus a random challenge:
-  - **Site:** a lowland field, a mountain basin, a runway between tall snowy peaks (with a peak past the far end), a winding canyon with random turns, a pier runway into the sea, an offshore island runway, an approach over a newly carved lake, or the carrier.
-  - **Challenge:** a plane that fits the runway, plus random weather, time of day, wind and gusts, and in about a third of rolls a failure (engine, jammed flaps, gear, windshear or a blocked runway).
+- **🎲 Random landing:** every roll generates a whole new world (new terrain, new airfield) plus a random challenge:
+  - **World:** Himalaya (peaks of 7,000–9,000 m, snowline above 4 km), Alps (3,000–4,200 m), fjord coast or islands. The fixed island, its airports, city and carrier are left out.
+  - **Airfield:** Himalaya: a Paro-style high valley at 2,000–3,000 m with a turning approach between giant walls, or a high-altitude plateau. Alps: a canyon, a high valley, a basin or a field between tall peaks. Coasts and islands: a pier runway into the sea, an offshore island runway, an approach over a lake, or a lowland field.
+  - **Thin air:** speeds are shown as indicated airspeed, so at a high field the true airspeed and the landing roll are longer, and engines give less thrust.
+  - **Challenge:** a plane that fits the runway, random weather, time of day, wind, gusts, and in about a third of rolls a failure (engine, jammed flaps, gear, windshear or a blocked runway).
   - Click the Random card again, or press **Shift+Enter** / "🎲 New random scenario" after landing, to re-roll (the page reloads to build the new airfield). Enter retries the same roll. Every scenario has its own runway except the classic Hillcrest/Lakeside trio, and landings are both northbound (36) and southbound (18).
 - **Ridgeback Mountain (RBK):** a 1.6 km strip at about 800 m elevation, reached through a mountain valley. No ILS, just PAPI lights.
 - **Over water:** runways built on reclaimed piers with rock revetments, with nothing but sea if you land short, long or off the side:
