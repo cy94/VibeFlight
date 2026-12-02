@@ -320,6 +320,9 @@ function placeExtraAirports(){
      for(let i=-3;i<=3;i++)for(let j=-1;j<=1;j++){const h=rawH(x+j*120,z+i*len/6);mn=Math.min(mn,h);mx=Math.max(mx,h);sum+=h;}const avg=sum/21;if(avg<lo||avg>hi||mx-mn>sp)continue;
      if(rg!==null){let ring=0;for(let q=0;q<12;q++){const an=q/12*TAU;ring+=rawH(x+Math.cos(an)*1400,z+Math.sin(an)*1400);}if(ring/12<avg+rg)continue;}return {x,z,avg,sc:mx-mn};}return null;};
    const spotR=(lo,hi,len,steps,sep)=>{for(const [rg,sp] of steps){const b=spot(lo,hi,len,rg,sp,sep);if(b)return b;}return null;};
+   const windy=(code,name,b,len,wid,n0,n1,first)=>{if(!b)return false;const legs=[[rng(first[0],first[1]),0]],nl=n0+Math.floor(R()*(n1-n0+1));let sg=R()<.5?1:-1;
+     for(let i=0;i<nl;i++){legs.push([rng(2000,4200),sg*rng(40,95)]);if(R()<.7)sg=-sg;}const n=AIRPORTS.length;canyonAirport(code,name,name,b,len,wid,legs);if(AIRPORTS.length===n)return false;
+     const ap=AIRPORTS[n];if(ap.path.some(q=>Math.abs(q.x-ISL.x)>21000||Math.abs(q.z-ISL.z)>21000)||ap.path.some(q=>AIRPORTS.some(o=>o!==ap&&!o.off&&Math.hypot(o.x-q.x,o.z-q.z)<1500))){AIRPORTS.pop();return false;}return true;};
    const FORCE=new URLSearchParams(location.search).get('rndtype')||RS.type||null;
    let ap=null,type=null;const n0=AIRPORTS.length;
    for(let tr=0;tr<16&&!ap;tr++){type=FORCE||wpick(WORLD?{himalaya:[['paro',3],['plateau',1.4],['peaks',1]],alpine:[['canyon',2],['paro',1.2],['bowl',1.3],['peaks',1.5]],fjord:[['pier',1.5],['canyon',1.3],['lake',.8],['offshore',.8],['flat',.5]],islands:[['pier',1.5],['offshore',1.5],['flat',1],['lake',1.2]]}[WORLD.style]:[['flat',.8],['bowl',1.1],['peaks',1.6],['canyon',2],['pier',1.4],['offshore',1],['lake',1.6],...(tr===0?[['carrier',.35]]:[])]);
@@ -328,15 +331,13 @@ function placeExtraAirports(){
     const land=R()<.5?1:-1;
     if(type==='carrier'){ap=CARRIER_STUB;break;}
     if(type==='flat'){const len=Math.round(rng(1500,3000)/50)*50;plainAirport(code,name,name,spot(4,320,len,null,30),len,len>2400?45:len>1900?40:30,land);}
-    else if(type==='bowl'){const len=Math.round(rng(1150,1650)/50)*50;plainAirport(code,name,name,(WORLD?spotR(WORLD.base,WORLD.base+1100,len,[[150,200],[60,320]]):spotR(350,1100,len,[[60,140],[20,260]])),len,26,land,Object.assign({},MTN,{ils:R()<.5}));}
-    else if(type==='peaks'){const len=Math.round(rng(1150,1500)/50)*50;const b=WORLD?spotR(WORLD.base+200,WORLD.base+2200,len,[[400,300],[200,450],[80,650]],2500):spotR(550,1750,len,[[170,240],[110,380],[50,520]],2500);if(b){const pk=[];for(let i=0;i<9;i++){const side=i%2?1:-1,along=-land*rng(-2500,5200),lat=side*rng(1700,2900);pk.push({x:b.x+lat,z:b.z+along,h:rng(700,1350)*(WORLD&&WORLD.style==='himalaya'?3:WORLD&&WORLD.style==='alpine'?1.6:1),r:rng(650,1000)*(WORLD&&WORLD.style==='himalaya'?1.6:1)});}
-      pk.push({x:b.x+rng(-400,400),z:b.z-land*(len/2+rng(3200,4200)),h:rng(600,950),r:rng(700,950)});RPEAKS=pk.filter(k=>AIRPORTS.every(q=>Math.hypot(q.x-k.x,q.z-k.z)>k.r*2.6+600));
-      plainAirport(code,name,name,b,len,26,land,Object.assign({},MTN,{ils:R()<.35}));}}
-    else if(type==='canyon'){const len=Math.round(rng(1150,1500)/50)*50,legs=[[rng(1800,2600),0]],nl=R()<.5?1:2;let sg=R()<.5?1:-1;for(let i=0;i<nl;i++){legs.push([rng(2200,5500),sg*rng(35,95)]);sg=-sg;}
-     canyonAirport(code,name,name,(WORLD?spotR(Math.max(25,WORLD.base-200),WORLD.base+1300,len,[[200,250],[80,400],[0,600]],3000):spotR(380,1500,len,[[80,200],[30,330],[-20,450]],3000)),len,24,legs);}
-    else if(type==='paro'){const len=Math.round(rng(1800,2400)/50)*50,legs=[[rng(1400,2100),0]],nl=R()<.4?2:3;let sg=R()<.5?1:-1;for(let i=0;i<nl;i++){legs.push([rng(2400,4800),sg*rng(30,80)]);if(R()<.75)sg=-sg;}
-     canyonAirport(code,name,name,spotR(WORLD.base-300,WORLD.base+1600,len,[[600,350],[300,550],[100,800]],3000),len,30,legs);}
-    else if(type==='plateau'){const len=Math.round(rng(3000,4000)/50)*50;plainAirport(code,name,name,spotR(WORLD.base+900,WORLD.base+2800,len,[[150,250],[50,420],[-100,650]],3000),len,45,land,{corr:{slope:.03,lat:[350,900],len:9000,ends:[1,-1]}});}
+    else if(type==='bowl'){const len=Math.round(rng(1150,1650)/50)*50;windy(code,name,(WORLD?spotR(WORLD.base,WORLD.base+1100,len,[[150,200],[60,320]]):spotR(350,1100,len,[[60,140],[20,260]])),len,26,2,3,[1300,2000]);}
+    else if(type==='peaks'){const len=Math.round(rng(1150,1500)/50)*50;const b=WORLD?spotR(WORLD.base+200,WORLD.base+2200,len,[[400,300],[200,450],[80,650]],2500):spotR(550,1750,len,[[170,240],[110,380],[50,520]],2500);if(b){const pk=[];for(let i=0;i<9;i++){const side=i%2?1:-1,along=-rng(-2500,5200),lat=side*rng(1700,2900);pk.push({x:b.x+lat,z:b.z+along,h:rng(700,1350)*(WORLD&&WORLD.style==='himalaya'?3:WORLD&&WORLD.style==='alpine'?1.6:1),r:rng(650,1000)*(WORLD&&WORLD.style==='himalaya'?1.6:1)});}
+      pk.push({x:b.x+rng(-400,400),z:b.z-(len/2+rng(3200,4200)),h:rng(600,950),r:rng(700,950)});RPEAKS=pk.filter(k=>AIRPORTS.every(q=>Math.hypot(q.x-k.x,q.z-k.z)>k.r*2.6+600));
+      if(!windy(code,name,b,len,26,2,4,[1300,2000]))RPEAKS=null;}}
+    else if(type==='canyon'){const len=Math.round(rng(1150,1500)/50)*50;windy(code,name,(WORLD?spotR(Math.max(25,WORLD.base-200),WORLD.base+1300,len,[[200,250],[80,400],[0,600]],3000):spotR(380,1500,len,[[80,200],[30,330],[-20,450]],3000)),len,24,2,4,[1100,1900]);}
+    else if(type==='paro'){const len=Math.round(rng(1800,2400)/50)*50;windy(code,name,spotR(WORLD.base-300,WORLD.base+1600,len,[[600,350],[300,550],[100,800]],3000),len,30,3,4,[700,1300]);}
+    else if(type==='plateau'){const len=Math.round(rng(3000,4000)/50)*50;windy(code,name,spotR(WORLD.base+900,WORLD.base+2800,len,[[150,250],[50,420],[-100,650]],3000),len,45,2,3,[2200,3200]);}
     else if(type==='pier'){const north=R()<.5,x=cx,len=Math.round(rng(1600,2400)/50)*50,out=rng(500,1300);let zc=null;
      if(north){for(let z=ISL.z-7000;z>=ISL.z-26000;z-=100)if(rawH(x,z)<1){zc=z;break;}}else{for(let z=ISL.z+7000;z<=ISL.z+25000;z+=100)if(rawH(x,z)<1){zc=z;break;}}
      if(zc!==null){const L=north?-1:1,thr=zc+L*out,z=thr-L*len/2;if(rawH(x,thr)<-6&&rawH(x,thr+L*700)<-6&&sepOK(x,z,3500)&&Math.abs(z-ISL.z)<24000)AIRPORTS.push({id:code,name,short:name,code,x,z,elev:4,len,wid:len>2000?40:30,kind:'regional',land:L,ils:true,als:true,seawall:true,corr:{slope:.03,lat:[250,700],len:5000,ends:[-L]}});}}
