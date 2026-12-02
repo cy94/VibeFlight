@@ -452,6 +452,13 @@ const skyMat=new THREE.ShaderMaterial({depthWrite:false,depthTest:false,side:THR
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
  }`});
+// distant terrain fades into the sky colour of its own direction (not a fixed horizon colour), so tall far peaks blend into the blue sky
+function skyFog(m){m.onBeforeCompile=sh=>{sh.uniforms.skyZen=skyMat.uniforms.zen;sh.uniforms.skyHor=skyMat.uniforms.hor;
+ sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vSkyW;').replace('#include <project_vertex>','#include <project_vertex>\nvSkyW=(modelMatrix*vec4(transformed,1.)).xyz;');
+ sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vSkyW;uniform vec3 skyZen,skyHor;').replace('#include <fog_fragment>',`#ifdef USE_FOG
+ vec3 sd=normalize(vSkyW-cameraPosition);vec3 sc=sd.y>0.?mix(skyHor,skyZen,pow(clamp(sd.y,0.,1.),.45)):skyHor;
+ float fogFactor=1.0-exp(-fogDensity*fogDensity*vFogDepth*vFogDepth);gl_FragColor.rgb=mix(gl_FragColor.rgb,sc,fogFactor);
+#endif`);};m.needsUpdate=true;return m;}
 const sky=new THREE.Mesh(new THREE.SphereGeometry(100000,32,16),skyMat);sky.renderOrder=-10;sky.frustumCulled=false;scene.add(sky);
 const starGeo=new THREE.BufferGeometry();{setSeed(9);const a=[];for(let i=0;i<2500;i++){const u=rnd(),v=rnd()*.95+.05;const th=u*TAU,ph=Math.acos(v);a.push(Math.sin(ph)*Math.cos(th)*90000,Math.cos(ph)*90000,Math.sin(ph)*Math.sin(th)*90000);}starGeo.setAttribute('position',new THREE.Float32BufferAttribute(a,3));}
 const starMat=new THREE.PointsMaterial({color:0xffffff,size:1.6,sizeAttenuation:false,transparent:true,opacity:0,fog:false,depthWrite:false});
@@ -491,7 +498,7 @@ function buildTerrain(){
  }
  geo.setAttribute('color',new THREE.BufferAttribute(col,3));
  const m=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.95,metalness:0}));
- m.receiveShadow=true;scene.add(m);terrainMesh=m;m.userData.hi=m.material;m.userData.lo=new THREE.MeshLambertMaterial({vertexColors:true});
+ m.receiveShadow=true;scene.add(m);terrainMesh=m;skyFog(m.material);m.userData.hi=m.material;m.userData.lo=skyFog(new THREE.MeshLambertMaterial({vertexColors:true}));
  const water=new THREE.Mesh(new THREE.PlaneGeometry(400000,400000).rotateX(-Math.PI/2),new THREE.MeshStandardMaterial({color:0x2a5d7c,roughness:.22,metalness:.05}));
  water.receiveShadow=true;water.renderOrder=1;scene.add(water);waterMesh=water;water.userData.hi=water.material;water.userData.lo=new THREE.MeshLambertMaterial({color:0x1b4a66,transparent:true,opacity:.86});
 }
@@ -2103,7 +2110,7 @@ setTimeout(()=>{
   if(qs.get('demo')==='taxi'){const B=DEST;S.pos.set(B.x,B.elev+P.gearH,B.z-1250);S.vel.set(0,0,-8);S.q.copy(quatFrom(0,0,0));S.onGround=true;S.airborne=true;S.airT=0;S.gearDown=true;S.gearPos=1;S.thr=0;S.n1=.05;
    S.atc.start=1;S.atc.land=1;S.time=124;say(`Lakeside Tower: ${ATC.cs}, wind 020 at 6, runway 36, cleared to land.`);atcUpdate(.01);msgs.length=0;camMode=+(qs.get('cam')||0);}}
  if(qs.has('selftest'))setTimeout(selfTest,50);
- if(qs.has('rndseed'))console.log('RNDTEST '+JSON.stringify({world:WORLD&&WORLD.style,maxH:WORLD?Math.round(HGT.reduce((m,v)=>v>m?v:m,-1e9)):0,name:SCEN.random.name,sub:SCEN.random.sub,start:SCEN.random.start,dest:SCEN.random.dest,ap:DEST&&{x:Math.round(DEST.x),z:Math.round(DEST.z),elev:DEST.elev,len:DEST.len,land:DEST.land},lake:RLAKE&&{x:Math.round(RLAKE.x),z:Math.round(RLAKE.z),r:Math.round(RLAKE.r)}}));
+  if(qs.has('rndseed'))console.log('RNDTEST '+JSON.stringify({world:WORLD&&WORLD.style,maxH:WORLD?Math.round(HGT.reduce((m,v)=>v>m?v:m,-1e9)):0,name:SCEN.random.name,sub:SCEN.random.sub,start:SCEN.random.start,dest:SCEN.random.dest,ap:DEST&&{x:Math.round(DEST.x),z:Math.round(DEST.z),elev:DEST.elev,len:DEST.len,land:DEST.land},lake:RLAKE&&{x:Math.round(RLAKE.x),z:Math.round(RLAKE.z),r:Math.round(RLAKE.r)}}));
  try{if(localStorage.getItem('vf_autofly')){localStorage.removeItem('vf_autofly');setTimeout(()=>document.getElementById('flyBtn').click(),50);}}catch(e){}
  if(qs.has('altest'))setTimeout(()=>{const h=1/120,[key,id]=qs.get('altest').split(':');for(let r=0;r<+(qs.get('n')||4);r++){settings.plane=id;settings.start=key;const st=SCEN[key].set;Object.assign(settings,{weather:st.weather,windDir:st.windDir,windSpd:st.windSpd});applyEnv();settings.fail=scen().fail||'none';settings.gust=scen().gust||0;resetFlight();apEngage();S.abSet=4;S.abArmed=true;let t=0,maxX=0,tdT=0,ev=[];
   for(;t<300;t+=h){physicsStep(h);if(S.onGround&&S.airborne){if(!tdT)tdT=t;const x=S.pos.x-DEST.x;if(Math.abs(x)>maxX){maxX=Math.abs(x);}if(((t-tdT)*4|0)!==(((t-h-tdT)*4)|0)&&t-tdT<40)ev.push(`${(t-tdT).toFixed(1)}:${x.toFixed(1)}/${(Math.hypot(S.vel.x,S.vel.z)/KT).toFixed(0)}`);}if(S.crashed||(S.onGround&&S.airborne&&Math.hypot(S.vel.x,S.vel.z)<1))break;}
