@@ -1811,7 +1811,7 @@ function drawHUD(dt){
   if(!S.onGround&&fpm<-1500&&agl<1200&&agl/(-fpm/60)<12)warns.push('PULL UP');
   if(!S.onGround&&S.gearPos<.98&&agl<800&&fpm<-200&&kt<P.vref/KT*1.5)warns.push('GEAR!');
   if(kt>P.vmo||S.M>P.mmo)warns.push('OVERSPEED');if(kt>P.flaps[S.flapIdx].vmax)warns.push('FLAP OVERSPEED');
-  if(S.onGround&&(pitch>P.tailStrike-1))warns.push('TAIL STRIKE');if(S.fire)warns.push('FIRE');if(S.oro<-2.5&&!S.onGround&&agl<2500)warns.push('DOWNDRAFT');if(S.shear&&S.shear.k>.15){warns.push('WINDSHEAR');if(!S.shear.said){S.shear.said=1;callout('windshear, windshear',true);}}if(S.engOut)warns.push('ENGINE OUT');if(S.dmg.eng>=.95&&!S.ditched)warns.push('ENGINE FAILURE');}
+  if(S.onGround&&(pitch>P.tailStrike-1))warns.push('TAIL STRIKE');if(S.fire)warns.push('FIRE');if(S.oro<-2.5&&!S.onGround&&agl<2500)warns.push('DOWNDRAFT');if(S.engOut)warns.push('ENGINE OUT');if(S.dmg.eng>=.95&&!S.ditched)warns.push('ENGINE FAILURE');}
  if(warns.length&&(performance.now()%700)<450){H.font='800 26px system-ui';H.textAlign='center';H.fillStyle='#ff4d4d';warns.forEach((w,i)=>H.fillText(w,W/2,90+i*30));}
  S.warn=warns.length>0;
  // ---- messages
