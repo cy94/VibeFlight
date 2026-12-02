@@ -1208,7 +1208,7 @@ function apChime(seq){if(!Snd.ctx||Snd.muted)return;const C=Snd.ctx;seq.forEach(
 function apEngage(){if(DEST.ils===false){msg(`No ILS at ${DEST.short} — autoland unavailable, fly it visually`,3);return;}const acls=DEST.kind==='carrier'&&P.id==='f18';if(!P.model.windows&&!acls){msg('No autoland on this aircraft (airliners and Learjet only; F/A-18 has ACLS for the carrier)',3);return;}if(acls&&!S.hook)msg('ACLS: lower the hook (J)!',4,'#ffb020');if(acls&&env.turb>1)msg('ACLS: turbulence beyond limits — expect a ramp strike or bolter, be ready to take over',5,'#ff5a4d');if(S.onGround||S.crashed){msg('Engage the autopilot in flight',2);return;}
  const hdg=headingOf(S.q);S.ap={on:true,at:true,locCap:false,gsCap:false,flare:false,retard:false,rollout:false,altT:S.pos.y,hdgT:hdg,thrI:S.thr};
  msg('AUTOPILOT ON · APPROACH ARMED',3,'#3cff6a');apChime([[880,0,.25]]);const xw=Math.abs(settings.windSpd*Math.sin(settings.windDir*D2R));if(xw>27)msg(`AUTOLAND: crosswind ${Math.round(xw)} kt exceeds the 27 kt limit`,5,'#ffb020');}
-function apOff(reason){if(!S.ap||!S.ap.on)return;S.ap.on=false;msg('AUTOPILOT DISCONNECT'+(reason?' — '+reason:''),3,'#ffb020');apChime([[1250,0,.12],[1050,.14,.12],[1250,.28,.12],[1050,.42,.2]]);}
+function apOff(reason){if(!S.ap||!S.ap.on)return;S.ap.on=false;msg('AUTOPILOT DISCONNECT'+(reason?' — '+reason:''),3,'#ffb020');}
 function apControl(dt){const a=S.ap,B=DEST;if(S.crashed||S.ditched){a.on=false;return;}
  const RI=rwyInfo(B),tdzZ=RI.tdzZ,along=(S.pos.z-tdzZ)*RI.L,xErr=(S.pos.x-B.x)*RI.L,vlat=S.vel.x*RI.L,e=new THREE.Euler().setFromQuaternion(S.q,'YXZ'),roll=-e.z*R2D,hdg=headingOf(S.q);
  const loc=Math.atan2(xErr,(S.pos.z-RI.farZ)*RI.L)*R2D,gsAlt=B.elev+P.gearH+Math.max(0,along)*Math.tan(RI.gs*D2R),gsDev=Math.atan2(S.pos.y-P.gearH-B.elev,Math.max(1,along))*R2D-RI.gs;
@@ -2079,7 +2079,7 @@ function frame(now){
  renderer.render(scene,camera);renderCockpit();
  FPS.acc+=dt;FPS.n++;if(FPS.acc>=1){FPS.v=FPS.n/FPS.acc;FPS.acc=0;FPS.n=0;autoQuality(t);}
  hudDt+=dt;if(++hudFrame%QL[qLevel].hud===0){drawHUD(hudDt);hudDt=0;}
- Snd.update(S.n1*(1-S.dmg.eng),S.ab,S.V,S.warn&&!S.crashed&&!paused,Math.max((env.precip==='rain'&&camera.position.y<env.base)?(env.heavy?1:.6):0,Math.min(1.5,S.scrape/25)),camMode===1,S.onGround?Math.min(1,Math.hypot(S.vel.x,S.vel.z)/60)*(S.belly?1.6:.6)*(onPaved(S.pos.x,S.pos.z)?1:1.8):0);
+ Snd.update(S.n1*(1-S.dmg.eng),S.ab,S.V,false,Math.max((env.precip==='rain'&&camera.position.y<env.base)?(env.heavy?1:.6):0,Math.min(1.5,S.scrape/25)),camMode===1,S.onGround?Math.min(1,Math.hypot(S.vel.x,S.vel.z)/60)*(S.belly?1.6:.6)*(onPaved(S.pos.x,S.pos.z)?1:1.8):0);
 }
 
 // ============================================================ boot
