@@ -66,6 +66,7 @@ Press **F1** in game for the full key list.
 **World and weather**
 - Procedural island: hills, snow-capped mountains, a lake, farmland, forests, a city with lit windows at night, a town, road, wind turbines, a radio mast and a lighthouse.
 - Weather: clear, scattered, overcast, rain, thunderstorm (with lightning and thunder), fog and snow, plus wind direction and speed. Time of day: dawn, midday, sunset or night.
+- Failures & hazards, picked separately from the scenario (each scenario presets them): none, engine failure on final, engine failure after takeoff, flaps jammed, gear failure, windshear (microburst), runway occupied. A gust slider (0–30 kt) sits next to wind speed.
 
 **Scenarios (menu → Scenario)**: 22 scenarios at 20 different airfields.
 - **🎲 Random landing:** every roll generates a whole new world (new terrain, new airfield) plus a random challenge:
